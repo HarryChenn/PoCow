@@ -9,7 +9,10 @@ import {
   doPickCommit,
   doRequest,
   doRespond,
+  doReturn,
+  doStepAway,
   eligibleTargets,
+  markSeatAi,
   availableTargets,
   bestBottomIds,
   GameState,
@@ -17,6 +20,7 @@ import {
   startRound,
 } from '../game';
 import { aiChooseAction, aiPickFromOpponent, aiRespond } from '../ai';
+import { applyAction } from '../../net/apply';
 
 /** 全 AI 自动打完一局（用 AI 策略驱动所有人，包括“人类”位） */
 function playRound(state: GameState): GameState {
@@ -182,5 +186,34 @@ describe('整局流程（自由换牌）', () => {
     s = doRespond(s, 1, false);
     expect(s.players[0].swapsWith[1] ?? 0).toBe(0);
     expect(doRequest(s, 0, 1).sessions).toHaveLength(0);
+  });
+});
+
+describe('暂时离桌 / 回到座位', () => {
+  it('离桌后 AI 代打，回来收回座位；纯 AI 座位不能被「收回」', () => {
+    let s = createGame(['A', 'B', 'C'], [0, 1]);
+    s = doStepAway(s, 0);
+    expect(s.players[0]).toMatchObject({ isHuman: false, away: true });
+    s = doReturn(s, 0);
+    expect(s.players[0]).toMatchObject({ isHuman: true, away: false });
+    expect(s.log.slice(-2).map((e) => e.kind)).toEqual(['away', 'back']);
+
+    const ai = doReturn(s, 2);
+    expect(ai.players[2].isHuman).toBe(false);
+  });
+
+  it('掉线也算离桌，重连后可以回来', () => {
+    let s = createGame(['A', 'B', 'C'], [0, 1]);
+    s = markSeatAi(s, 1);
+    expect(s.players[1]).toMatchObject({ isHuman: false, away: true });
+    expect(doReturn(s, 1).players[1].isHuman).toBe(true);
+  });
+
+  it('离桌期间本人的操作被忽略（只能回来），避免和 AI 抢着出牌', () => {
+    let s = createGame(['A', 'B', 'C'], [0, 1]);
+    s = applyAction(s, 0, { k: 'away' });
+    expect(applyAction(s, 0, { k: 'pass' }).players[0].passed).toBe(false);
+    s = applyAction(s, 0, { k: 'back' });
+    expect(applyAction(s, 0, { k: 'pass' }).players[0].passed).toBe(true);
   });
 });

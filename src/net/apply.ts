@@ -1,5 +1,7 @@
 import {
   doArrange,
+  doReturn,
+  doStepAway,
   doDeckSwap,
   doPass,
   doPick,
@@ -17,7 +19,13 @@ import { resolvePickIndex } from './view';
  * 引擎函数自身校验前置条件，非法动作原样返回（防作弊/防乱序）。
  */
 export function applyAction(g: GameState, seat: number, a: PlayerAction): GameState {
+  // 离桌期间座位由 AI 代打，本人只能选择回来，避免和 AI 抢着操作
+  if (g.players[seat]?.away && a.k !== 'back') return g;
   switch (a.k) {
+    case 'away':
+      return doStepAway(g, seat);
+    case 'back':
+      return doReturn(g, seat);
     case 'pass':
       return doPass(g, seat);
     case 'deckSwap':

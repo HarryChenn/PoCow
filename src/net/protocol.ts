@@ -14,7 +14,10 @@ export type PlayerAction =
   | { k: 'pick'; index: number }
   /** 拆分阶段：提交自选的 3 张底牌（自己的牌，真实 id） */
   | { k: 'arrange'; bottomIds: string[] }
-  | { k: 'nextRound' };
+  | { k: 'nextRound' }
+  /** 暂时离桌（AI 代打）/ 回到座位 */
+  | { k: 'away' }
+  | { k: 'back' };
 
 export interface LobbyPlayer {
   name: string;
@@ -33,11 +36,12 @@ export interface LobbyView {
 export type GameView = Omit<GameState, 'deck'> & { deckCount: number };
 
 export type ClientMsg =
-  | { t: 'hello'; name: string }
+  /** token：之前在这个房间拿到的座位凭证，带上即可在开局后重回原座位 */
+  | { t: 'hello'; name: string; token?: string }
   | { t: 'action'; a: PlayerAction };
 
 export type HostMsg =
-  | { t: 'welcome'; seat: number }
+  | { t: 'welcome'; seat: number; token: string }
   | { t: 'lobby'; lobby: LobbyView }
   | { t: 'state'; seat: number; view: GameView }
   | { t: 'error'; msg: NetMsgKey }
