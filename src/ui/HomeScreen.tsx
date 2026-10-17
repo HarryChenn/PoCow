@@ -1,6 +1,7 @@
 import { CSSProperties, useState } from 'react';
 import { Card } from '../engine/cards';
 import { normalizeCode } from '../net/code';
+import { loadRejoin } from '../net/client';
 import { CardView } from './CardView';
 import { RulesModal } from './RulesModal';
 import { LangSwitch, useI18n } from '../i18n';
@@ -26,6 +27,8 @@ export function HomeScreen({ onSolo, onCreate, onJoin, busy, error }: Props) {
   const { t } = useI18n();
   const [name, setName] = useState(() => localStorage.getItem('pocow-name') ?? '');
   const [aiCount, setAiCount] = useState(3);
+  /** 上次中途离开的房间：一键回到原座位 */
+  const [rejoin] = useState(() => loadRejoin());
   const [code, setCode] = useState('');
   const [showRules, setShowRules] = useState(false);
 
@@ -85,6 +88,17 @@ export function HomeScreen({ onSolo, onCreate, onJoin, busy, error }: Props) {
             {t('home.createRoom')}
           </button>
         </div>
+        {rejoin && (
+          <div className="setup-row">
+            <button
+              className="btn btn-primary"
+              disabled={!!busy}
+              onClick={() => onJoin(finalName(), rejoin.code)}
+            >
+              {t('home.rejoin', { code: rejoin.code })}
+            </button>
+          </div>
+        )}
         <div className="setup-row">
           <input
             className="text-input code-input"
