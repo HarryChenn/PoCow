@@ -1,6 +1,6 @@
 import Peer, { DataConnection } from 'peerjs';
 import { normalizeCode, peerIdForCode } from './code';
-import { GameView, HostMsg, LobbyView, NetMsgKey, PlayerAction } from './protocol';
+import { ClientMsg, GameView, HostMsg, LobbyView, NetMsgKey, PlayerAction } from './protocol';
 
 export interface ClientEvents {
   onLobby: (lobby: LobbyView) => void;
@@ -10,6 +10,38 @@ export interface ClientEvents {
 }
 
 const JOIN_TIMEOUT_MS = 12000;
+const REJOIN_KEY = 'pocow-rejoin';
+/** 凭证保留时长：超过就当作这局早已结束 */
+const REJOIN_TTL_MS = 12 * 60 * 60 * 1000;
+
+/** 上次加入的房间与座位凭证：中途离开或掉线后，凭它回到原座位 */
+export interface RejoinTicket {
+  code: string;
+  token: string;
+  at: number;
+}
+
+export function loadRejoin(): RejoinTicket | null {
+  try {
+    const t = JSON.parse(localStorage.getItem(REJOIN_KEY) ?? 'null') as RejoinTicket | null;
+    if (t && Date.now() - t.at < REJOIN_TTL_MS) return t;
+  } catch {
+    // 存储不可用或内容损坏：当作没有
+  }
+  return null;
+}
+
+function saveRejoin(t: RejoinTicket | null) {
+  try {
+    if (t) localStorage.setItem(REJOIN_KEY, JSON.stringify(t));
+    else localStorage.removeItem(REJOIN_KEY);
+  } catch {
+    // 存不了就只是不能断线重连，不影响本局
+  }
+}
+
+/** 这些原因说明座位已经不存在了，凭证作废 */
+const TICKET_DEAD: NetMsgKey[] = ['net.kicked', 'net.hostDisbanded', 'net.noRoom', 'net.started'];
 
 /** 加入者会话：连接房主、发动作、收脱敏视图 */
 export class ClientSession {
@@ -27,16 +59,20 @@ export class ClientSession {
       if (!this.welcomed) this.fail('net.timeout');
     }, JOIN_TIMEOUT_MS);
 
+    const roomCode = normalizeCode(code);
+    const ticket = loadRejoin();
+    const token = ticket?.code === roomCode ? ticket.token : undefined;
     this.peer.on('open', () => {
-      const conn = this.peer.connect(peerIdForCode(normalizeCode(code)), { reliable: true });
+      const conn = this.peer.connect(peerIdForCode(roomCode), { reliable: true });
       this.conn = conn;
-      conn.on('open', () => conn.send({ t: 'hello', name } satisfies { t: 'hello'; name: string }));
+      conn.on('open', () => conn.send({ t: 'hello', name, token } satisfies ClientMsg));
       conn.on('data', (d) => {
         const m = d as HostMsg;
         if (m.t === 'welcome') {
           this.welcomed = true;
           clearTimeout(timer);
           this.seat = m.seat;
+          saveRejoin({ code: roomCode, token: m.token, at: Date.now() });
           return;
         }
         if (m.t === 'lobby') return this.ev.onLobby(m.lobby);
@@ -60,6 +96,7 @@ export class ClientSession {
   private fail(msg: NetMsgKey) {
     if (this.ended) return;
     this.ended = true;
+    if (TICKET_DEAD.includes(msg)) saveRejoin(null);
     this.ev.onClosed(msg);
     this.peer.destroy();
   }

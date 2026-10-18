@@ -5,8 +5,10 @@ import { compareHands } from './compare';
 export interface PlayerState {
   id: number;
   name: string;
-  /** 是否由真人控制（掉线转 AI 时置 false） */
+  /** 是否由真人控制（掉线 / 离桌时置 false，由 AI 代打） */
   isHuman: boolean;
+  /** 真人暂时离桌（主动离桌或掉线）：AI 代打，本人回来后收回座位。纯 AI 座位为 false */
+  away: boolean;
   hand: Card[];
   score: number;
   /** 本局与每个对手已完成的互换次数（每对玩家之间上限 2，双方对称计数） */
@@ -49,7 +51,9 @@ export type LogKind =
   | 'arrange'
   | 'arranged'
   | 'win'
-  | 'takeover';
+  | 'takeover'
+  | 'away'
+  | 'back';
 
 /**
  * 结构化日志：不存文案，只存事件与参数，由 UI 按各自语言渲染
@@ -114,6 +118,7 @@ export function createGame(names: string[], humanSeats: number[]): GameState {
     id: i,
     name,
     isHuman: humanSeats.includes(i),
+    away: false,
     hand: [],
     score: 0,
     swapsWith: {},
@@ -298,13 +303,34 @@ export function doPass(prev: GameState, pid: number): GameState {
   return sweep(s);
 }
 
-/** 掉线：座位转为 AI 控制，牌局继续 */
+/** 掉线：座位转为 AI 代打，牌局继续；重连后可用 doReturn 收回 */
 export function markSeatAi(prev: GameState, pid: number): GameState {
+  return leaveSeat(prev, pid, 'takeover');
+}
+
+/** 主动离桌：AI 代打，随时可以回来 */
+export function doStepAway(prev: GameState, pid: number): GameState {
+  return leaveSeat(prev, pid, 'away');
+}
+
+function leaveSeat(prev: GameState, pid: number, kind: 'takeover' | 'away'): GameState {
   const s = structuredClone(prev);
   const p = s.players[pid];
   if (!p.isHuman) return s;
   p.isHuman = false;
-  pushLog(s, { kind: 'takeover', seat: pid });
+  p.away = true;
+  pushLog(s, { kind, seat: pid });
+  return s;
+}
+
+/** 回到座位：只有离桌的真人能收回，纯 AI 座位不受影响 */
+export function doReturn(prev: GameState, pid: number): GameState {
+  const s = structuredClone(prev);
+  const p = s.players[pid];
+  if (!p.away) return s;
+  p.isHuman = true;
+  p.away = false;
+  pushLog(s, { kind: 'back', seat: pid });
   return s;
 }
 
