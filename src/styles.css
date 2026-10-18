@@ -460,6 +460,10 @@ body::after {
   vertical-align: middle;
 }
 
+.away-tag {
+  background: rgba(110, 120, 130, 0.6);
+}
+
 .waiting-host {
   color: var(--gold);
   font-size: 14px;
@@ -1216,6 +1220,15 @@ body::after {
   margin-left: auto;
   padding: 6px 16px;
   font-size: 13px;
+}
+
+.header-away {
+  padding: 6px 14px;
+  font-size: 13px;
+}
+
+.away-bar {
+  justify-content: center;
 }
 
 .rules-panel {

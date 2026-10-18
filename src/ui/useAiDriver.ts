@@ -1,6 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import {
-  bestBottomIds,
   doArrange,
   doDeckSwap,
   doPass,
@@ -10,13 +9,16 @@ import {
   doRespond,
   GameState,
   isBusy,
+  startRound,
 } from '../engine/game';
-import { aiChooseAction, aiPickFromOpponent, aiRespond } from '../engine/ai';
+import { aiArrange, aiChooseAction, aiPickFromOpponent, aiRespond, BotMemory } from '../engine/ai';
 
 const AI_DELAY = 550;
 const PICK_DELAY = 400;
 /** 双方选定后的亮牌窗口：高亮 + 飞牌动画播完再互换 */
 const REVEAL_DELAY = 1400;
+/** 本机玩家（0 号位，单机/房主）离桌时，摊牌停留这么久后自动开下一局 */
+const AWAY_NEXT_ROUND_DELAY = 5000;
 
 function jitter(base: number): number {
   return base + Math.random() * 350;
@@ -30,8 +32,23 @@ export function useAiDriver(
   state: GameState | null,
   apply: (fn: (g: GameState) => GameState) => void,
 ) {
+  // AI 的记忆跟着驱动方走（房主本地），不进 GameState，不会广播给客户端
+  const memRef = useRef<BotMemory | null>(null);
+  memRef.current ??= new BotMemory();
+  const mem = memRef.current;
+
   useEffect(() => {
     if (!state) return;
+    mem.sync(state);
+
+    if (state.phase === 'showdown') {
+      if (!state.players[0].away) return;
+      const t = setTimeout(
+        () => apply((g) => (g.phase === 'showdown' && g.players[0].away ? startRound(g) : g)),
+        AWAY_NEXT_ROUND_DELAY,
+      );
+      return () => clearTimeout(t);
+    }
 
     if (state.phase === 'arrange') {
       const next = state.players.find((p) => !p.isHuman && !p.arrangedDone);
@@ -41,7 +58,7 @@ export function useAiDriver(
         () =>
           apply((g) =>
             g.phase === 'arrange' && !g.players[pid].arrangedDone
-              ? doArrange(g, pid, bestBottomIds(g.players[pid].hand))
+              ? doArrange(g, pid, aiArrange(g, pid, mem))
               : g,
           ),
         jitter(AI_DELAY),
@@ -55,7 +72,14 @@ export function useAiDriver(
     const ready = state.sessions.find((x) => x.fromPick !== null && x.toPick !== null);
     if (ready) {
       const from = ready.from;
-      const t = setTimeout(() => apply((g) => doPickCommit(g, from)), REVEAL_DELAY);
+      const t = setTimeout(
+        () =>
+          apply((g) => {
+            mem.recordSwap(g, from);
+            return doPickCommit(g, from);
+          }),
+        REVEAL_DELAY,
+      );
       return () => clearTimeout(t);
     }
 
@@ -66,7 +90,7 @@ export function useAiDriver(
     if (toRespond) {
       const pid = toRespond.to;
       const t = setTimeout(
-        () => apply((g) => doRespond(g, pid, aiRespond(g, pid))),
+        () => apply((g) => doRespond(g, pid, aiRespond(g, pid, mem))),
         jitter(AI_DELAY),
       );
       return () => clearTimeout(t);
@@ -87,7 +111,7 @@ export function useAiDriver(
       const t = setTimeout(
         () =>
           apply((g) =>
-            isBusy(g, pid) ? doPick(g, pid, aiPickFromOpponent(g, pid)) : g,
+            isBusy(g, pid) ? doPick(g, pid, aiPickFromOpponent(g, pid, mem)) : g,
           ),
         jitter(PICK_DELAY),
       );
@@ -103,7 +127,7 @@ export function useAiDriver(
     const t = setTimeout(() => {
       apply((g) => {
         if (g.phase !== 'exchange' || g.players[pid].passed || isBusy(g, pid)) return g;
-        const a = aiChooseAction(g, pid);
+        const a = aiChooseAction(g, pid, mem);
         if (a.type === 'deckSwap') return doDeckSwap(g, pid, a.cardId);
         if (a.type === 'request') return doRequest(g, pid, a.to);
         if (a.type === 'pass') return doPass(g, pid);

@@ -5,7 +5,7 @@ import { I18nProvider } from '../../i18n';
 import { HomeScreen } from '../HomeScreen';
 import { RulesModal } from '../RulesModal';
 import { GameTable } from '../GameTable';
-import { createGame, doArrange, doPass, GameState } from '../../engine/game';
+import { createGame, doArrange, doPass, doStepAway, GameState } from '../../engine/game';
 
 // 纯 node 环境（无 jsdom）：只需补一个 localStorage，effect 在 SSR 下不执行
 const store = new Map<string, string>();
@@ -85,5 +85,21 @@ describe('整屏渲染双语快照', () => {
     );
     expect(out).toContain('摊牌');
     expect(out).not.toMatch(/(table|log|eval|detail|showdown)\.[a-zA-Z]/);
+  });
+
+  it('离桌：操作收起，只留「回到座位」，对手看到离桌标记', () => {
+    setLang('en');
+    const g = doStepAway(createGame(['Ann', 'Bob', 'Cid'], [0, 1]), 0);
+    const mine = html(
+      <GameTable state={g} myId={0} onAction={noop} canNextRound exitLabel="Back" onExit={noop} />,
+    );
+    expect(mine).toContain('I’m Back');
+    expect(mine).not.toContain('Step Away');
+    expect(mine).not.toContain('Swap One with Deck');
+    const theirs = html(
+      <GameTable state={g} myId={1} onAction={noop} canNextRound exitLabel="Back" onExit={noop} />,
+    );
+    expect(theirs).toContain('Step Away');
+    expect(theirs).toContain('away-tag');
   });
 });

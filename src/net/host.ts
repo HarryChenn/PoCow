@@ -1,5 +1,5 @@
 import Peer, { DataConnection } from 'peerjs';
-import { createGame, GameState, markSeatAi, startRound } from '../engine/game';
+import { createGame, doReturn, GameState, markSeatAi, startRound } from '../engine/game';
 import { applyAction } from './apply';
 import { makeRoomCode, peerIdForCode } from './code';
 import { ClientMsg, HostMsg, LobbyView, NetMsgKey } from './protocol';
@@ -21,6 +21,14 @@ interface Seat {
   kind: 'host' | 'remote' | 'ai';
   conn?: DataConnection;
   connected: boolean;
+  /** 远端座位凭证：掉线后凭它重回原座位（只发给该座位本人） */
+  token?: string;
+}
+
+function makeToken(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) =>
+    b.toString(16).padStart(2, '0'),
+  ).join('');
 }
 
 /** 房主会话：权威游戏状态、连接管理、动作校验、脱敏广播 */
@@ -78,15 +86,16 @@ export class HostSession {
 
   private handleMsg(conn: DataConnection, msg: ClientMsg) {
     if (msg.t === 'hello') {
-      if (this.state) return this.reject(conn, 'net.started');
-      if (this.seats.length >= MAX_PLAYERS) return this.reject(conn, 'net.roomFull');
       if (this.seatOf(conn) >= 0) return;
+      if (this.state) return this.rejoin(conn, msg.token);
+      if (this.seats.length >= MAX_PLAYERS) return this.reject(conn, 'net.roomFull');
       const base = String(msg.name || this.fallbackName).slice(0, 12);
       const name = this.seats.some((s) => s.name === base)
         ? `${base}${this.seats.length + 1}`
         : base;
-      this.seats.push({ name, kind: 'remote', conn, connected: true });
-      this.send(conn, { t: 'welcome', seat: this.seats.length - 1 });
+      const token = makeToken();
+      this.seats.push({ name, kind: 'remote', conn, connected: true, token });
+      this.send(conn, { t: 'welcome', seat: this.seats.length - 1, token });
       this.pushLobby();
       return;
     }
@@ -97,6 +106,23 @@ export class HostSession {
       const a = msg.a;
       this.apply((g) => applyAction(g, seat, a));
     }
+  }
+
+  /** 开局后只接受凭证有效的老玩家：接回原座位，收回 AI 代打 */
+  private rejoin(conn: DataConnection, token?: string) {
+    const seat = token ? this.seats.findIndex((x) => x.kind === 'remote' && x.token === token) : -1;
+    if (seat < 0) return this.reject(conn, 'net.started');
+    const old = this.seats[seat].conn;
+    if (old) {
+      // 同一凭证在别处还连着（比如开了新标签页）：新的接手，旧的断开
+      this.seats[seat].conn = undefined;
+      this.send(old, { t: 'roomClosed', msg: 'net.replaced' });
+      setTimeout(() => old.close(), 300);
+    }
+    this.seats[seat].conn = conn;
+    this.seats[seat].connected = true;
+    this.send(conn, { t: 'welcome', seat, token: token! });
+    this.apply((g) => doReturn(g, seat));
   }
 
   private reject(conn: DataConnection, msg: NetMsgKey) {

@@ -94,15 +94,19 @@ export function GameTable({ state, myId, onAction, canNextRound, exitLabel, onEx
     ? (myId === mySession.from ? mySession.fromPick : mySession.toPick) !== null
     : false;
   const myPartnerId = mySession ? (myId === mySession.from ? mySession.to : mySession.from) : null;
-  const iAmPicking = !!mySession && mySession.stage === 'picking' && !myPickDone && !busy;
-  const pendingToMe = !!mySession && mySession.stage === 'pending' && mySession.to === myId;
+  /** 离桌期间 AI 代打：本人的操作一律收起，只留「回到座位」 */
+  const away = me.away;
+  const iAmPicking =
+    !!mySession && mySession.stage === 'picking' && !myPickDone && !busy && !away;
+  const pendingToMe =
+    !!mySession && mySession.stage === 'pending' && mySession.to === myId && !away;
   const iRequested = !!mySession && mySession.stage === 'pending' && mySession.from === myId;
   /** 空闲：可自由行动（发起交换 / 换牌堆 / 结束） */
   const iAmFree =
-    state.phase === 'exchange' && !me.passed && !mySession && !busy;
+    state.phase === 'exchange' && !me.passed && !mySession && !busy && !away;
   const myEval = evaluateHand(me.hand);
   const targets = availableTargets(state, myId);
-  const arranging = state.phase === 'arrange' && !me.arrangedDone;
+  const arranging = state.phase === 'arrange' && !me.arrangedDone && !away;
 
   const addFloat = (seatId: number, text: string, stamp = false) => {
     const el = document.querySelector(`[data-seat-id="${seatId}"]`);
@@ -221,6 +225,12 @@ export function GameTable({ state, myId, onAction, canNextRound, exitLabel, onEx
         case 'arranged':
           addFloat(e.seat, t('float.arranged'));
           break;
+        case 'away':
+          addFloat(e.seat, t('float.away'));
+          break;
+        case 'back':
+          addFloat(e.seat, t('float.back'));
+          break;
         case 'takeover': {
           addFloat(e.seat, t('float.takeover'));
           const p = seatCenter(e.seat);
@@ -321,6 +331,11 @@ export function GameTable({ state, myId, onAction, canNextRound, exitLabel, onEx
         <button className="btn header-rules" onClick={() => setShowRules(true)}>
           {t('table.rules')}
         </button>
+        {!away && (
+          <button className="btn header-away" onClick={() => onAction({ k: 'away' })}>
+            {t('table.stepAway')}
+          </button>
+        )}
         <LangSwitch className="header-lang" />
       </header>
 
@@ -346,7 +361,11 @@ export function GameTable({ state, myId, onAction, canNextRound, exitLabel, onEx
                 </button>
               )}
               <div className="seat-name">
-                {!p.isHuman && <span className="ai-tag">AI</span>}
+                {p.away ? (
+                  <span className="ai-tag away-tag">{t('table.awayTag')}</span>
+                ) : (
+                  !p.isHuman && <span className="ai-tag">AI</span>
+                )}
                 {p.name}
                 {isDeciding(p.id) && (
                   <span className="think-dots">
@@ -469,7 +488,17 @@ export function GameTable({ state, myId, onAction, canNextRound, exitLabel, onEx
           ))}
         </div>
 
+        {away && (
+          <div className="action-bar away-bar">
+            <span className="bar-hint">{t('table.awayBanner')}</span>
+            <button className="btn btn-primary" onClick={() => onAction({ k: 'back' })}>
+              {t('table.comeBack')}
+            </button>
+          </div>
+        )}
+
         {state.phase === 'arrange' &&
+          !away &&
           (me.arrangedDone ? (
             <div className="action-bar">
               <span className="bar-hint">{t('table.arrangedWait')}</span>
