@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Card, makeDeck, shuffle, Suit } from '../cards';
-import { createGame, doPick, doRequest, doRespond, GameState } from '../game';
+import { createGame, doPass, doPick, doRequest, doRespond, GameState } from '../game';
 import { evaluateChosen } from '../scoring';
 import { aiArrange, aiChooseAction, aiPickFromOpponent, aiRespond, BotMemory } from '../ai';
 
@@ -21,15 +21,43 @@ function table(hands: Card[][]): GameState {
 const NIU_PAIR = [c(10, 'S'), c(12, 'H'), c(13, 'D'), c(9, 'S'), c(9, 'H')]; // 牛 + 对子，牌力 7
 const NO_NIU = [c(2, 'S'), c(3, 'H'), c(4, 'D'), c(6, 'C'), c(8, 'S')]; // 任意 3 张都凑不成 10 的倍数
 
-describe('蒙特卡洛 AI', () => {
+describe('电脑玩家', () => {
   it('牌已经很强就不换', () => {
     const s = table([NIU_PAIR]);
     expect(aiChooseAction(s, 0)).toEqual({ type: 'pass' });
   });
 
-  it('无牛且还能摸牌：去牌堆换一张', () => {
-    const s = table([NO_NIU]);
-    expect(aiChooseAction(s, 0).type).toBe('deckSwap');
+  it('无牛：先找人换（被拒绝了还能摸牌堆），没人可换就去牌堆换一张', () => {
+    let s = table([NO_NIU]);
+    for (let i = 0; i < 20; i++) expect(aiChooseAction(s, 0).type).toBe('request');
+    for (const pid of [1, 2, 3]) {
+      s = doRequest(s, 0, pid);
+      s = doRespond(s, pid, false);
+    }
+    for (let i = 0; i < 20; i++) expect(aiChooseAction(s, 0).type).toBe('deckSwap');
+  });
+
+  it('不去打扰一张没换就停手、或刚拒绝过别人的人', () => {
+    let s = table([NO_NIU]);
+    s.players[0].hasActed = true; // 不能再摸牌堆，只能找人
+    s = doPass(s, 1); // 1 号一张没换就停手
+    s = doRequest(s, 3, 2);
+    s = doRespond(s, 2, false); // 2 号拒绝了 3 号
+    for (let i = 0; i < 20; i++) expect(aiChooseAction(s, 0)).toEqual({ type: 'request', to: 3 });
+  });
+
+  it('无牛的牌愿意接受别人的请求，即使自己还能摸牌堆', () => {
+    const s = doRequest(table([NIU_PAIR, NO_NIU]), 0, 1);
+    for (let i = 0; i < 20; i++) expect(aiRespond(s, 1)).toBe(true);
+  });
+
+  it('和人换够 4 次就收手：不再主动找人，也不再接受', () => {
+    let s = table([NO_NIU, NO_NIU.map((x) => ({ ...x }))]);
+    s.players[1].hasActed = true;
+    s.players[1].swapsWith = { 2: 2, 3: 2 };
+    expect(aiChooseAction(s, 1).type).toBe('pass');
+    s = doRequest(s, 0, 1);
+    expect(aiRespond(s, 1)).toBe(false);
   });
 
   it('强牌拒绝交换请求，无牛的牌在不能摸牌时接受', () => {
