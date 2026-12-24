@@ -15,13 +15,18 @@ import { aiArrange, aiChooseAction, aiPickFromOpponent, aiRespond, BotMemory } f
 
 const AI_DELAY = 550;
 const PICK_DELAY = 400;
-/** 双方选定后的亮牌窗口：高亮 + 飞牌动画播完再互换 */
-const REVEAL_DELAY = 1400;
+/** 双方选定后先高亮片刻，看清各选了哪张，再互换（飞牌在互换之后播） */
+const REVEAL_DELAY = 650;
 /** 本机玩家（0 号位，单机/房主）离桌时，摊牌停留这么久后自动开下一局 */
 const AWAY_NEXT_ROUND_DELAY = 5000;
 
-function jitter(base: number): number {
-  return base + Math.random() * 350;
+/** 真人都结束换牌后，电脑之间加快节奏，不让人干等 */
+const HURRY = 0.5;
+
+/** 每步之间带点随机停顿，像在思考 */
+function pause(s: GameState, base: number, spread = 350): number {
+  const waiting = s.phase === 'exchange' && !s.players.some((p) => p.isHuman && !p.passed);
+  return (base + Math.random() * spread) * (waiting ? HURRY : 1);
 }
 
 /**
@@ -61,7 +66,7 @@ export function useAiDriver(
               ? doArrange(g, pid, aiArrange(g, pid, mem))
               : g,
           ),
-        jitter(AI_DELAY),
+        pause(state, AI_DELAY),
       );
       return () => clearTimeout(t);
     }
@@ -78,7 +83,7 @@ export function useAiDriver(
             mem.recordSwap(g, from);
             return doPickCommit(g, from);
           }),
-        REVEAL_DELAY,
+        pause(state, REVEAL_DELAY, 0),
       );
       return () => clearTimeout(t);
     }
@@ -91,7 +96,7 @@ export function useAiDriver(
       const pid = toRespond.to;
       const t = setTimeout(
         () => apply((g) => doRespond(g, pid, aiRespond(g, pid, mem))),
-        jitter(AI_DELAY),
+        pause(state, AI_DELAY),
       );
       return () => clearTimeout(t);
     }
@@ -113,7 +118,7 @@ export function useAiDriver(
           apply((g) =>
             isBusy(g, pid) ? doPick(g, pid, aiPickFromOpponent(g, pid, mem)) : g,
           ),
-        jitter(PICK_DELAY),
+        pause(state, PICK_DELAY),
       );
       return () => clearTimeout(t);
     }
@@ -123,17 +128,23 @@ export function useAiDriver(
       (p) => !p.isHuman && !p.passed && !isBusy(state, p.id),
     );
     if (idleAis.length === 0) return;
-    const pid = idleAis[Math.floor(Math.random() * idleAis.length)].id;
+    const ids = idleAis.map((p) => p.id);
+    const first = Math.floor(Math.random() * ids.length);
     const t = setTimeout(() => {
       apply((g) => {
-        if (g.phase !== 'exchange' || g.players[pid].passed || isBusy(g, pid)) return g;
-        const a = aiChooseAction(g, pid, mem);
-        if (a.type === 'deckSwap') return doDeckSwap(g, pid, a.cardId);
-        if (a.type === 'request') return doRequest(g, pid, a.to);
-        if (a.type === 'pass') return doPass(g, pid);
-        return g; // wait：等下次状态变化
+        if (g.phase !== 'exchange') return g;
+        // 从随机一位开始：他想换的人正忙（wait）就轮到下一位，不让全桌卡在一个人身上
+        for (let k = 0; k < ids.length; k++) {
+          const pid = ids[(first + k) % ids.length];
+          if (g.players[pid].isHuman || g.players[pid].passed || isBusy(g, pid)) continue;
+          const a = aiChooseAction(g, pid, mem);
+          if (a.type === 'deckSwap') return doDeckSwap(g, pid, a.cardId);
+          if (a.type === 'request') return doRequest(g, pid, a.to);
+          if (a.type === 'pass') return doPass(g, pid);
+        }
+        return g; // 都在等：下次状态变化再说
       });
-    }, jitter(AI_DELAY));
+    }, pause(state, AI_DELAY));
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);

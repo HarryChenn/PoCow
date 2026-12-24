@@ -4,13 +4,13 @@
 
 A browser version of *PoCow*, an original 3 + 2 card game. Pure front-end, no server required:
 
-- **Solo** — one player against 2–7 AI opponents. The bots play to win: at each decision they simulate a few hundred possible deals of the cards they can't see and pick the move with the best expected score. They never peek at hidden cards. They only remember what the table saw, such as where a card they gave away ended up
+- **Solo** — one player against 2–7 AI opponents. The bots play to win: at each decision they estimate what everyone else is holding from how they have played (stopping without a swap usually means a strong hand), then pick the move with the best expected score, counting the chance to swap again. They never peek at hidden cards. They only remember what the table saw, such as where a card they gave away ended up
 - **Online** — create a room, share the 5-character room code, and play with 3–8 people at one table (AI can fill empty seats). Built on peer-to-peer WebRTC (PeerJS): the host's browser is the authoritative server, a disconnected player is taken over by AI, and the room closes when the host leaves
 - **Step away** — tap *Step Away* at any time and an AI plays your seat until you tap *I'm Back*, solo or online. Online players who leave or drop can rejoin their own seat: entering the same room code (or tapping *Rejoin Room* on the home screen) brings you back, even mid-game
 
 🎮 Play online: https://harrychenn.github.io/PoCow/
 
-The interface is available in **English and Chinese**. The language buttons sit in the top-right corner of the home screen and in the table header; your choice is remembered locally. On a first visit the language follows your browser (Chinese browsers get Chinese, everyone else gets English).
+The interface is available in **English and Chinese**. The language button sits in the top-right corner of every screen; your choice is remembered locally. On a first visit the language follows your browser (Chinese browsers get Chinese, everyone else gets English).
 
 ## Running
 
@@ -105,7 +105,8 @@ src/engine/   Pure TypeScript game engine (UI-agnostic, fully unit-tested)
   scoring.ts  Bottom multiplier, kicker power, special wins, best split
   compare.ts  Power comparison + Texas Hold'em tie-break
   game.ts     Deal → swap → showdown → settle state machine (pure functions)
-  ai.ts       Monte Carlo AI (expected-score search + bot memory)
+  ai.ts       Bot players (opponent reading, expected-score search, memory)
+  fastEval.ts Fast hand evaluator for the bots (tested against scoring.ts)
 src/net/      Online layer (host-authoritative P2P)
   protocol.ts Message and action types
   view.ts     GameState → per-seat redacted view (others' hands masked, pick by index)
