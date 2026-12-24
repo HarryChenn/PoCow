@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { LobbyView } from '../net/protocol';
 import { LangSwitch, useI18n } from '../i18n';
-import { Key } from '../i18n/dict';
+import { LeaveIcon } from './icons';
 
 interface Props {
   lobby: LobbyView;
@@ -17,6 +17,7 @@ interface Props {
 export function Lobby({ lobby, isHost, onAddAi, onRemove, onStart, onLeave, leaveLabel }: Props) {
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
+  const full = lobby.players.length >= lobby.maxPlayers;
 
   const copyCode = async () => {
     try {
@@ -30,65 +31,57 @@ export function Lobby({ lobby, isHost, onAddAi, onRemove, onStart, onLeave, leav
 
   return (
     <div className="setup-screen">
-      <LangSwitch className="lang-corner" />
-      <h1 className="game-title lobby-title">{t('lobby.title')}</h1>
-      <div className="setup-panel lobby-panel">
+      <nav className="corner">
+        <button className="btn btn-small" onClick={onLeave}>
+          <LeaveIcon />
+          {leaveLabel}
+        </button>
+        <LangSwitch />
+      </nav>
+
+      <div className="lobby">
+        <h1>{t('lobby.title')}</h1>
         <div className="lobby-code-row">
-          <span className="lobby-code" onClick={copyCode}>
-            {lobby.code}
-          </span>
+          <span className="lobby-code">{lobby.code}</span>
           <button className="btn" onClick={copyCode}>
             {copied ? t('lobby.copied') : t('lobby.copyCode')}
           </button>
         </div>
-        <p className="lobby-hint">{t('lobby.shareHint')}</p>
+        <p className="hint">{t('lobby.shareHint')}</p>
 
-        <div className="lobby-list">
+        <ul className="lobby-list">
           {lobby.players.map((p, i) => (
-            <div key={i} className="lobby-row">
-              <span className={`lobby-kind lobby-kind-${p.kind}`}>{t(`lobby.kind.${p.kind}` as Key)}</span>
+            <li key={i}>
               <span className="lobby-name">{p.name}</span>
-              {!p.connected && <span className="chip">{t('lobby.disconnected')}</span>}
-              {isHost && p.kind === 'ai' && (
-                <button className="btn lobby-remove" onClick={() => onRemove?.(i)}>
-                  {t('lobby.remove')}
+              {p.kind !== 'remote' && <span className="tag">{t(`lobby.kind.${p.kind}`)}</span>}
+              {!p.connected && <span className="tag away-tag">{t('lobby.disconnected')}</span>}
+              {isHost && p.kind !== 'host' && (
+                <button className="btn btn-small" onClick={() => onRemove?.(i)}>
+                  {t(p.kind === 'ai' ? 'lobby.remove' : 'lobby.kick')}
                 </button>
               )}
-              {isHost && p.kind === 'remote' && (
-                <button className="btn lobby-remove lobby-kick" onClick={() => onRemove?.(i)}>
-                  {t('lobby.kick')}
-                </button>
-              )}
-            </div>
+            </li>
           ))}
-          {Array.from({ length: lobby.maxPlayers - lobby.players.length }).map((_, i) => (
-            <div key={`empty-${i}`} className="lobby-row lobby-empty">
-              <span className="lobby-name">{t('lobby.waitingJoin')}</span>
-            </div>
-          ))}
-        </div>
-
-        <div className="lobby-actions">
-          {isHost && (
-            <>
-              <button
-                className="btn"
-                disabled={lobby.players.length >= lobby.maxPlayers}
-                onClick={onAddAi}
-              >
+          <li className="lobby-seats">
+            <span className="lobby-name">
+              {t('lobby.seats', { n: lobby.players.length, max: lobby.maxPlayers })}
+            </span>
+            {isHost && !full && (
+              <button className="btn btn-small" onClick={onAddAi}>
                 {t('lobby.addAi')}
               </button>
-              <button className="btn btn-primary" disabled={!lobby.canStart} onClick={onStart}>
-                {t('lobby.start', { n: lobby.players.length })}
-              </button>
-            </>
-          )}
-          {!isHost && <span className="lobby-hint">{t('lobby.waitHost')}</span>}
-          <button className="btn btn-ghost" onClick={onLeave}>
-            {leaveLabel}
+            )}
+          </li>
+        </ul>
+
+        {isHost ? (
+          <button className="btn btn-primary btn-wide" disabled={!lobby.canStart} onClick={onStart}>
+            {t('lobby.start')}
           </button>
-        </div>
-        {isHost && !lobby.canStart && <p className="lobby-hint">{t('lobby.needPlayers')}</p>}
+        ) : (
+          <p className="hint">{t('lobby.waitHost')}</p>
+        )}
+        {isHost && !lobby.canStart && <p className="hint">{t('lobby.needPlayers')}</p>}
       </div>
     </div>
   );

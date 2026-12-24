@@ -120,6 +120,7 @@ function Game() {
         onAction={(a) => setSoloState((g) => (g ? applyAction(g, 0, a) : g))}
         canNextRound
         exitLabel={t('showdown.backHome')}
+        exitNote={t('exit.solo')}
         onExit={goHome}
       />
     );
@@ -134,6 +135,7 @@ function Game() {
           onAction={(a) => hostRef.current?.apply((g) => applyAction(g, 0, a))}
           canNextRound
           exitLabel={t('showdown.closeRoom')}
+          exitNote={t('exit.host')}
           onExit={goHome}
         />
       );
@@ -162,6 +164,7 @@ function Game() {
           onAction={(a) => clientRef.current?.send(a)}
           canNextRound={false}
           exitLabel={t('showdown.leaveRoom')}
+          exitNote={t('exit.client')}
           onExit={goHome}
         />
       );

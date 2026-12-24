@@ -1,8 +1,10 @@
-import { CSSProperties, useState } from 'react';
+import { CSSProperties, FormEvent, useState } from 'react';
 import { Card } from '../engine/cards';
 import { normalizeCode } from '../net/code';
 import { loadRejoin } from '../net/client';
 import { CardView } from './CardView';
+import { BookIcon } from './icons';
+import { Logo } from './Logo';
 import { RulesModal } from './RulesModal';
 import { LangSwitch, useI18n } from '../i18n';
 
@@ -38,90 +40,108 @@ export function HomeScreen({ onSolo, onCreate, onJoin, busy, error }: Props) {
     return n;
   };
 
+  const submitCode = (e: FormEvent) => {
+    e.preventDefault();
+    if (!busy && code.length === 5) onJoin(finalName(), code);
+  };
+
   return (
     <div className="setup-screen">
-      <LangSwitch className="lang-corner" />
-      <div className="title-cards">
+      <nav className="corner">
+        <button className="btn btn-small" onClick={() => setShowRules(true)}>
+          <BookIcon />
+          {t('home.viewRules')}
+        </button>
+        <LangSwitch />
+      </nav>
+
+      <div className="title-cards" aria-hidden="true">
         {TITLE_CARDS.map((c, i) => (
-          <div key={c.id} className="title-card" style={{ '--i': i } as CSSProperties}>
+          <div key={c.id} style={{ '--i': i } as CSSProperties}>
             <CardView card={c} />
           </div>
         ))}
       </div>
-      <h1 className={t('home.subtitle') ? 'game-title' : 'game-title title-solo'}>PoCow</h1>
-      {t('home.subtitle') && <div className="game-subtitle">{t('home.subtitle')}</div>}
+      <h1 className="game-title">
+        <Logo />
+        {t('home.subtitle') && <small>{t('home.subtitle')}</small>}
+      </h1>
 
-      <div className="setup-panel">
-        <div className="setup-row">
-          <span className="setup-label">{t('home.nickname')}</span>
-          <input
-            className="text-input"
-            value={name}
-            maxLength={12}
-            placeholder={t('home.playerDefault')}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </div>
+      <label className="field name-field">
+        <span>{t('home.nickname')}</span>
+        <input
+          className="text-input"
+          value={name}
+          maxLength={12}
+          placeholder={t('home.playerDefault')}
+          onChange={(e) => setName(e.target.value)}
+        />
+      </label>
 
-        <div className="setup-sep">{t('home.soloSection')}</div>
-        <div className="setup-row">
-          <span className="setup-label">{t('home.aiOpponents')}</span>
-          <div className="count-chips">
-            {[2, 3, 4, 5, 6, 7].map((n) => (
-              <button
-                key={n}
-                className={`chip-btn ${aiCount === n ? 'chip-on' : ''}`}
-                onClick={() => setAiCount(n)}
-              >
-                {n}
-              </button>
-            ))}
+      <div className="modes">
+        <section className="mode">
+          <h2>{t('home.soloSection')}</h2>
+          <div className="field">
+            <span id="ai-count">{t('home.aiOpponents')}</span>
+            <div className="segments" role="group" aria-labelledby="ai-count">
+              {[2, 3, 4, 5, 6, 7].map((n) => (
+                <button
+                  key={n}
+                  className={aiCount === n ? 'on' : ''}
+                  aria-pressed={aiCount === n}
+                  onClick={() => setAiCount(n)}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
           </div>
-          <button className="btn" disabled={!!busy} onClick={() => onSolo(finalName(), aiCount)}>
+          <button
+            className="btn btn-primary btn-wide"
+            disabled={!!busy}
+            onClick={() => onSolo(finalName(), aiCount)}
+          >
             {t('home.startSolo')}
           </button>
-        </div>
+        </section>
 
-        <div className="setup-sep">{t('home.onlineSection')}</div>
-        <div className="setup-row">
-          <button className="btn btn-play btn-create" disabled={!!busy} onClick={() => onCreate(finalName())}>
+        <section className="mode">
+          <h2>{t('home.onlineSection')}</h2>
+          <form className="field" onSubmit={submitCode}>
+            <label htmlFor="room-code">{t('home.roomCode')}</label>
+            <div className="join-row">
+              <input
+                id="room-code"
+                className="text-input code-input"
+                value={code}
+                maxLength={5}
+                autoComplete="off"
+                autoCapitalize="characters"
+                onChange={(e) => setCode(normalizeCode(e.target.value))}
+              />
+              <button className="btn" disabled={!!busy || code.length !== 5}>
+                {t('home.joinRoom')}
+              </button>
+            </div>
+          </form>
+          <button
+            className="btn btn-primary btn-wide"
+            disabled={!!busy}
+            onClick={() => onCreate(finalName())}
+          >
             {t('home.createRoom')}
           </button>
-        </div>
-        {rejoin && (
-          <div className="setup-row">
-            <button
-              className="btn btn-primary"
-              disabled={!!busy}
-              onClick={() => onJoin(finalName(), rejoin.code)}
-            >
-              {t('home.rejoin', { code: rejoin.code })}
-            </button>
-          </div>
-        )}
-        <div className="setup-row">
-          <input
-            className="text-input code-input"
-            value={code}
-            maxLength={5}
-            placeholder={t('home.roomCode')}
-            onChange={(e) => setCode(normalizeCode(e.target.value))}
-          />
-          <button
-            className="btn"
-            disabled={!!busy || code.length !== 5}
-            onClick={() => onJoin(finalName(), code)}
-          >
-            {t('home.joinRoom')}
+        </section>
+      </div>
+
+      <div className="home-foot" aria-live="polite">
+        {busy && <span className="home-status">{busy}</span>}
+        {error && !busy && <span className="home-error">{error}</span>}
+        {rejoin && !busy && (
+          <button className="btn" onClick={() => onJoin(finalName(), rejoin.code)}>
+            {t('home.rejoin', { code: rejoin.code })}
           </button>
-        </div>
-
-        {busy && <div className="home-status">{busy}</div>}
-        {error && !busy && <div className="home-error">{error}</div>}
-
-        <button className="btn btn-ghost" onClick={() => setShowRules(true)}>
-          {t('home.viewRules')}
-        </button>
+        )}
       </div>
 
       {showRules && <RulesModal onClose={() => setShowRules(false)} />}
