@@ -5,7 +5,17 @@ import { I18nProvider } from '../../i18n';
 import { HomeScreen } from '../HomeScreen';
 import { RulesModal } from '../RulesModal';
 import { GameTable } from '../GameTable';
-import { createGame, doArrange, doPass, doStepAway, GameState } from '../../engine/game';
+import { ExitDialog } from '../ExitDialog';
+import {
+  createGame,
+  doArrange,
+  doDeckSwap,
+  doPass,
+  doRequest,
+  doRespond,
+  doStepAway,
+  GameState,
+} from '../../engine/game';
 
 // 纯 node 环境（无 jsdom）：只需补一个 localStorage，effect 在 SSR 下不执行
 const store = new Map<string, string>();
@@ -45,6 +55,11 @@ function toShowdown(): GameState {
 }
 
 describe('整屏渲染双语快照', () => {
+  const table = (g: GameState) =>
+    html(
+      <GameTable state={g} myId={0} onAction={noop} canNextRound exitLabel="Back" exitNote="note" onExit={noop} />,
+    );
+
   for (const [lang, probe, absent] of [
     ['en', ['Start Solo', 'Play with Friends', 'How to Play'], /[一-鿿]/],
     ['zh', ['单机开局', '和朋友联机', '查看规则'], /Start Solo/],
@@ -57,20 +72,50 @@ describe('整屏渲染双语快照', () => {
     });
   }
 
-  it('规则弹窗 en 无中文残留，粗体标记已解析', () => {
+  it('规则三页 en 无中文残留、无未翻译键名，粗体标记已解析', () => {
     setLang('en');
-    const out = html(<RulesModal onClose={noop} />);
-    expect(out).toContain('Winner takes all');
-    expect(out).toContain('<b>');
-    expect(out).not.toContain('**');
-    expect(out).not.toMatch(/[一-鿿]/);
+    for (const [tab, probe] of [
+      ['win', 'Winner takes all'],
+      ['hands', 'Four of a kind'],
+      ['swap', 'Discard 1'],
+    ] as const) {
+      const out = html(<RulesModal onClose={noop} initialTab={tab} />);
+      expect(out).toContain(probe);
+      expect(out).toContain('<b>');
+      expect(out).not.toContain('**');
+      expect(out).not.toMatch(/[一-鿿]/);
+      expect(out).not.toMatch(/(rules|niu|eval|detail)\.[a-zA-Z]/);
+    }
+  });
+
+  it('牌型表标出自己的牌在哪一行；不传手牌就不标', () => {
+    setLang('zh');
+    const hand = createGame(['Ann', 'Bob', 'Cid'], [0]).players[0].hand;
+    const out = html(<RulesModal onClose={noop} initialTab="hands" hand={hand} />);
+    expect(out.split('你的牌').length - 1).toBe(1);
+    expect(html(<RulesModal onClose={noop} initialTab="hands" />)).not.toContain('你的牌');
+  });
+
+  it('选底牌：凑不成牛就不让人白找，直接亮牌', () => {
+    setLang('en');
+    const start = createGame(['Ann', 'Bob', 'Cid'], [0]);
+    start.players[0].hand = [2, 3, 4, 6, 8].map((rank, i) => ({
+      id: `x${rank}`,
+      rank,
+      suit: 'SHDCS'[i] as 'S',
+    }));
+    let g = start;
+    for (let i = 0; i < 3; i++) g = doPass(g, i);
+    const out = table(g);
+    expect(out).toContain('Show Hand');
+    expect(out).not.toContain('aria-pressed');
   });
 
   it('牌桌 + 摊牌面板 en 无中文残留、无未翻译键名', () => {
     setLang('en');
     const g = toShowdown();
     const out = html(
-      <GameTable state={g} myId={0} onAction={noop} canNextRound exitLabel="Back" onExit={noop} />,
+      <GameTable state={g} myId={0} onAction={noop} canNextRound exitLabel="Back" exitNote="note" onExit={noop} />,
     );
     expect(out).toContain('Showdown');
     expect(withoutSwitcher(out)).not.toMatch(/[一-鿿]/);
@@ -81,23 +126,68 @@ describe('整屏渲染双语快照', () => {
     setLang('zh');
     const g = toShowdown();
     const out = html(
-      <GameTable state={g} myId={0} onAction={noop} canNextRound exitLabel="返回" onExit={noop} />,
+      <GameTable state={g} myId={0} onAction={noop} canNextRound exitLabel="返回" exitNote="note" onExit={noop} />,
     );
     expect(out).toContain('摊牌');
     expect(out).not.toMatch(/(table|log|eval|detail|showdown)\.[a-zA-Z]/);
+  });
+
+  const count = (out: string, needle: string) => out.split(needle).length - 1;
+
+  it('收到换牌请求：在手牌下方应答，不弹窗遮挡手牌；结束换牌后仍可应答', () => {
+    setLang('en');
+    const start = createGame(['Ann', 'Bob', 'Cid'], [0]);
+    for (const g of [doRequest(start, 1, 0), doRequest(doPass(start, 0), 1, 0)]) {
+      const out = table(g);
+      expect(out).toContain('Bob wants to swap.');
+      expect(out).toContain('Accept');
+      expect(out).toContain('Decline');
+      expect(out).not.toContain('class="overlay"');
+      expect(out).not.toContain('End Swapping');
+    }
+  });
+
+  it('暗选：对手 5 张暗牌在桌面中央可点，且每个牌位的定位标识不重复', () => {
+    setLang('en');
+    const g = doRespond(doRequest(createGame(['Ann', 'Bob', 'Cid'], [0]), 0, 1), 1, true);
+    const out = table(g);
+    expect(count(out, 'card selectable card-back')).toBe(5);
+    for (let i = 0; i < 5; i++) {
+      expect(count(out, `data-slot="stage:${i}"`)).toBe(1);
+      expect(count(out, `data-slot="1:${i}"`)).toBe(1);
+    }
+  });
+
+  it('座位状态：可换的显示按钮，换过牌堆的只显示已结束', () => {
+    setLang('en');
+    const start = createGame(['Ann', 'Bob', 'Cid'], [0]);
+    const out = table(doDeckSwap(start, 1, start.players[1].hand[0].id));
+    expect(count(out, 'seat-swap')).toBe(1);
+    expect(count(out, 'seat-done')).toBe(1);
+  });
+
+  it('点 logo 回首页：logo 是按钮，确认框写明后果并可留下', () => {
+    setLang('en');
+    expect(table(createGame(['Ann', 'Bob', 'Cid'], [0]))).toMatch(
+      /<button class="brand"[^>]*aria-label="Back to Home"/,
+    );
+    const out = html(
+      <ExitDialog note="Room closes." exitLabel="Close Room" onExit={noop} onClose={noop} />,
+    );
+    for (const s of ['Room closes.', 'Close Room', 'Keep Playing']) expect(out).toContain(s);
   });
 
   it('离桌：操作收起，只留「回到座位」，对手看到离桌标记', () => {
     setLang('en');
     const g = doStepAway(createGame(['Ann', 'Bob', 'Cid'], [0, 1]), 0);
     const mine = html(
-      <GameTable state={g} myId={0} onAction={noop} canNextRound exitLabel="Back" onExit={noop} />,
+      <GameTable state={g} myId={0} onAction={noop} canNextRound exitLabel="Back" exitNote="note" onExit={noop} />,
     );
     expect(mine).toContain('I’m Back');
     expect(mine).not.toContain('Step Away');
     expect(mine).not.toContain('Swap One with Deck');
     const theirs = html(
-      <GameTable state={g} myId={1} onAction={noop} canNextRound exitLabel="Back" onExit={noop} />,
+      <GameTable state={g} myId={1} onAction={noop} canNextRound exitLabel="Back" exitNote="note" onExit={noop} />,
     );
     expect(theirs).toContain('Step Away');
     expect(theirs).toContain('away-tag');

@@ -1,4 +1,5 @@
 import { createContext, Fragment, ReactNode, useContext, useEffect, useState } from 'react';
+import { GlobeIcon } from '../ui/icons';
 import { AI_NAMES, en, Key, zh } from './dict';
 
 export type Lang = 'en' | 'zh';
@@ -80,21 +81,21 @@ export function aiNames(lang: Lang): string[] {
   return AI_NAMES[lang];
 }
 
-/** 语言切换按钮组 */
+/** 语言切换：只有两种语言，一个按钮显示「另一种」即可 */
 export function LangSwitch({ className = '' }: { className?: string }) {
   const { lang, setLang, t } = useI18n();
+  const other = LANGS.find((l) => l !== lang)!;
   return (
-    <div className={`lang-switch ${className}`} role="group" aria-label={t('lang.switch')}>
-      {LANGS.map((l) => (
-        <button
-          key={l}
-          className={`lang-btn ${lang === l ? 'lang-on' : ''}`}
-          aria-pressed={lang === l}
-          onClick={() => setLang(l)}
-        >
-          {translate(l, `lang.${l}` as Key)}
-        </button>
-      ))}
+    <div className={`lang-switch ${className}`}>
+      <button
+        className="btn btn-small btn-collapse"
+        lang={other === 'zh' ? 'zh-CN' : 'en'}
+        title={t('lang.switch')}
+        onClick={() => setLang(other)}
+      >
+        <GlobeIcon />
+        <span>{translate(other, `lang.${other}` as Key)}</span>
+      </button>
     </div>
   );
 }
