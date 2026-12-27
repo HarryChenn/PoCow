@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { I18nProvider } from '../../i18n';
 import { HomeScreen } from '../HomeScreen';
-import { RulesModal } from '../RulesModal';
+import { RulesPanel } from '../RulesPanel';
 import { GameTable } from '../GameTable';
 import { ExitDialog } from '../ExitDialog';
 import {
@@ -37,9 +37,9 @@ function html(node: ReactNode) {
   return renderToStaticMarkup(<I18nProvider>{node}</I18nProvider>);
 }
 
-/** 语言切换器里的「中文」是语言自称，查残留中文时要排除 */
+/** 语言切换键上写的是另一种语言，查残留中文时要排除 */
 function withoutSwitcher(out: string) {
-  return out.replace(/<div class="lang-switch[\s\S]*?<\/div>/g, '');
+  return out.replace(/<button class="ic lang"[\s\S]*?<\/button>/g, '');
 }
 
 /** 走到摊牌：全员结束换牌 → 每人提交前 3 张作底牌 */
@@ -79,7 +79,7 @@ describe('整屏渲染双语快照', () => {
       ['hands', 'Four of a kind'],
       ['swap', 'Discard 1'],
     ] as const) {
-      const out = html(<RulesModal onClose={noop} initialTab={tab} />);
+      const out = html(<RulesPanel onClose={noop} initialTab={tab} />);
       expect(out).toContain(probe);
       expect(out).toContain('<b>');
       expect(out).not.toContain('**');
@@ -91,9 +91,9 @@ describe('整屏渲染双语快照', () => {
   it('牌型表标出自己的牌在哪一行；不传手牌就不标', () => {
     setLang('zh');
     const hand = createGame(['Ann', 'Bob', 'Cid'], [0]).players[0].hand;
-    const out = html(<RulesModal onClose={noop} initialTab="hands" hand={hand} />);
+    const out = html(<RulesPanel onClose={noop} initialTab="hands" hand={hand} />);
     expect(out.split('你的牌').length - 1).toBe(1);
-    expect(html(<RulesModal onClose={noop} initialTab="hands" />)).not.toContain('你的牌');
+    expect(html(<RulesPanel onClose={noop} initialTab="hands" />)).not.toContain('你的牌');
   });
 
   it('选底牌：凑不成牛就不让人白找，直接亮牌', () => {
@@ -108,7 +108,7 @@ describe('整屏渲染双语快照', () => {
     for (let i = 0; i < 3; i++) g = doPass(g, i);
     const out = table(g);
     expect(out).toContain('Show Hand');
-    expect(out).not.toContain('aria-pressed');
+    expect(out).not.toContain('selectable');
   });
 
   it('牌桌 + 摊牌面板 en 无中文残留、无未翻译键名', () => {
@@ -142,7 +142,7 @@ describe('整屏渲染双语快照', () => {
       expect(out).toContain('Bob wants to swap.');
       expect(out).toContain('Accept');
       expect(out).toContain('Decline');
-      expect(out).not.toContain('class="overlay"');
+      expect(out).not.toContain('dialog');
       expect(out).not.toContain('End Swapping');
     }
   });
@@ -166,10 +166,10 @@ describe('整屏渲染双语快照', () => {
     expect(count(out, 'seat-done')).toBe(1);
   });
 
-  it('点 logo 回首页：logo 是按钮，确认框写明后果并可留下', () => {
+  it('点左上角返回：确认框写明后果并可留下', () => {
     setLang('en');
     expect(table(createGame(['Ann', 'Bob', 'Cid'], [0]))).toMatch(
-      /<button class="brand"[^>]*aria-label="Back to Home"/,
+      /<button class="ic glass"[^>]*aria-label="Back to Home"/,
     );
     const out = html(
       <ExitDialog note="Room closes." exitLabel="Close Room" onExit={noop} onClose={noop} />,

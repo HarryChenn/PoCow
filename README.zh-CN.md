@@ -113,9 +113,17 @@ src/net/      联机层（房主权威 P2P）
   apply.ts    动作校验与应用（单机/房主/远端共用，防作弊）
   host.ts     房主会话：建房、握手、AI 补位、广播、掉线转 AI
   client.ts   加入者会话
+  code.ts     从粘贴的文字里认出房间码
 src/ui/       React 组件（GameTable 牌桌为单机/联机共用）
+src/styles.css 全站样式，开头写着风格约定
+src/fonts/    字体小文件，由 tools/font.py 生成；文案添了新字就重跑一次
+src/storage.ts 本地记忆（浏览器禁用存储时也照常能玩）
 src/i18n/     中英文案与本地化
   dict.ts     文案字典（en 为键的基准，zh 由类型约束补齐）
   index.tsx   语言 Context、切换器、插值
   format.ts   结构化牌型/战报 → 当前语言的文字
 ```
+
+## 界面风格
+
+和 [黑胶模拟器](https://github.com/HarryChenn/Vinyl_Player_Simulator) 用同一套：白底、近黑的字、几乎不用边框；字体是 Geist 配思源黑体，Archivo 只印在牌面上；主要操作是黑色圆键或黑胶囊，图标用 lucide；朱红只留给正在发生的事（刚到手的牌、这一局的赢家）和红桃方块。用到的字体和程序库的许可合在发布目录的 `licenses.txt` 里。
