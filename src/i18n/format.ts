@@ -18,6 +18,9 @@ export function fmtNum(n: number): string {
   return (Number.isInteger(r) ? String(r) : r.toFixed(1)).replace('-', '−');
 }
 
+/** 这一局的输赢：赢的带上加号 */
+export const signed = (n: number): string => (n > 0 ? '+' : '') + fmtNum(n);
+
 /** 带单位的分数，如「12 pts」「12 分」 */
 export function scoreText(t: TFn, n: number): string {
   return `${fmtNum(n)} ${unit(t, n)}`;

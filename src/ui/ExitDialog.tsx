@@ -5,12 +5,13 @@ interface Props {
   /** 离开的后果：单机、房主、加入者各不相同 */
   note: string;
   exitLabel: string;
+  stayLabel: string;
   onExit: () => void;
   onClose: () => void;
 }
 
-/** 牌局中点返回键回首页前的确认：误点一下不该丢掉整盘牌 */
-export function ExitDialog({ note, exitLabel, onExit, onClose }: Props) {
+/** 回首页前的确认：误点一下不该丢掉整盘牌，也不该把一屋子人都赶走 */
+export function ExitDialog({ note, exitLabel, stayLabel, onExit, onClose }: Props) {
   const { t } = useI18n();
   useEscape(onClose);
   return (
@@ -27,7 +28,7 @@ export function ExitDialog({ note, exitLabel, onExit, onClose }: Props) {
         <p id="exit-note">{note}</p>
         <div className="row">
           <button className="pill" autoFocus onClick={onClose}>
-            {t('exit.stay')}
+            {stayLabel}
           </button>
           <button className="text" onClick={onExit}>
             {exitLabel}
