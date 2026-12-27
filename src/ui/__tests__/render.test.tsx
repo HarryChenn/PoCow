@@ -199,11 +199,11 @@ describe('整屏渲染双语快照', () => {
     const start = createGame(['Ann', 'Bob', 'Cid'], [0]);
     for (const g of [doRequest(start, 1, 0), doRequest(doPass(start, 0), 1, 0)]) {
       const out = table(g);
-      expect(out).toContain('Bob wants to swap.');
-      expect(out).toContain('Accept');
-      expect(out).toContain('Decline');
+      expect(out).toContain('Bob wants to swap');
+      expect(out).toContain('Swap with me?');
+      expect(out).toContain('No Thanks');
       expect(out).not.toContain('dialog');
-      expect(out).not.toContain('End Swapping');
+      expect(out).not.toContain('I’m Done');
     }
   });
 
@@ -216,6 +216,28 @@ describe('整屏渲染双语快照', () => {
       expect(count(out, `data-slot="stage:${i}"`)).toBe(1);
       expect(count(out, `data-slot="1:${i}"`)).toBe(1);
     }
+  });
+
+  it('能换牌的地方都挂着「换牌」：对手和牌堆；选弃牌要先点牌堆', () => {
+    setLang('en');
+    const out = table(createGame(['Ann', 'Bob', 'Cid'], [0]));
+    expect(count(out, 'class="swap seat-swap"')).toBe(2);
+    expect(count(out, 'class="swap"')).toBe(1);
+    expect(out).toContain('aria-label="Swap with the deck, 39 left"');
+  });
+
+  it('凑牛：自己挑，也可以点「帮我挑」；没挑满 3 张不能亮牌', () => {
+    setLang('en');
+    const g = createGame(['Ann', 'Bob', 'Cid'], [0]);
+    g.players[0].hand = [2, 3, 5, 6, 8].map((rank, i) => ({
+      id: `x${rank}`,
+      rank,
+      suit: 'SHDCS'[i] as 'S',
+    }));
+    const out = table([0, 1, 2].reduce(doPass, g));
+    expect(out).toContain('Pick 3 that make 10, 20 or 30');
+    expect(out).toContain('Pick for Me');
+    expect(out).toMatch(/<button class="pill" disabled="">Show Hand/);
   });
 
   it('座位状态：可换的显示按钮，换过牌堆的只显示已结束', () => {
@@ -245,7 +267,7 @@ describe('整屏渲染双语快照', () => {
     );
     expect(mine).toContain('I’m Back');
     expect(mine).not.toContain('Step Away');
-    expect(mine).not.toContain('Swap One with Deck');
+    expect(mine).not.toContain('class="swap');
     const theirs = html(
       <GameTable state={g} myId={1} onAction={noop} canNextRound exitLabel="Back" exitNote="note" onExit={noop} />,
     );

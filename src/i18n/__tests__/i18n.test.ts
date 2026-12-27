@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { en, zh } from '../dict';
 import { translate } from '../index';
-import { detailText, fmtNum, labelText, logText } from '../format';
-import { LogEntry } from '../../engine/game';
+import { detailText, fmtNum, labelText } from '../format';
 import { evaluateHand } from '../../engine/scoring';
 import { Card, JOKER_RANK, Suit } from '../../engine/cards';
 
@@ -101,34 +100,6 @@ describe('结构化数据按语言渲染', () => {
     const ev = evaluateHand([c(2, 'S'), c(3, 'S'), c(5, 'S'), joker(), joker()]);
     expect(detailText(t('zh'), ev.detail)).toBe('牌力 7 × 倍率 6（同花·王炸）= 42 分');
     expect(detailText(t('en'), ev.detail)).toBe('Power 7 × Mult 6 (Flush · Joker Bomb) = 42 pts');
-  });
-
-  it('战报按座位解析昵称，两种语言各自渲染', () => {
-    const names = ['Ann', 'Bob'];
-    const nameOf = (i: number) => names[i];
-    const swap: LogEntry = { id: 1, kind: 'swap', seat: 0, seat2: 1, num: 2 };
-    expect(logText(t('en'), swap, nameOf)).toBe('Ann and Bob swapped a card (2/2 between them).');
-    expect(logText(t('zh'), swap, nameOf)).toBe('Ann 与 Bob 互换了一张牌（双方已互换 2/2 次）');
-
-    const win: LogEntry = { id: 2, kind: 'win', seat: 0, seats: [0, 1], num: 15, label: { k: 'niuniu' } };
-    expect(logText(t('en'), win, nameOf)).toBe('Ann, Bob won the round (Niu Niu); each loser pays 15 pts.');
-    const one: LogEntry = { ...win, num: 1 };
-    expect(logText(t('en'), one, nameOf)).toBe('Ann, Bob won the round (Niu Niu); each loser pays 1 pt.');
-    expect(logText(t('zh'), win, nameOf)).toBe('本局 Ann、Bob 获胜（牛牛），每位输家赔 15 分');
-  });
-
-  it('每种日志事件都有对应文案，不会渲染出键名', () => {
-    const kinds: LogEntry['kind'][] = [
-      'round', 'deckSwap', 'request', 'accept', 'refuse',
-      'swap', 'pass', 'arrange', 'arranged', 'win', 'takeover',
-    ];
-    for (const lang of ['en', 'zh'] as const) {
-      for (const kind of kinds) {
-        const line = logText(t(lang), { id: 0, kind, seat: 0, seat2: 1, seats: [0], num: 1, label: { k: 'none' } }, () => 'P');
-        expect(line, `${lang}/${kind}`).not.toMatch(/^log\./);
-        expect(line.length).toBeGreaterThan(0);
-      }
-    }
   });
 });
 
