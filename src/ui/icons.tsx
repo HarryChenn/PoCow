@@ -25,11 +25,12 @@ export function CowHead() {
 /**
  * 标志：一枚黑筹码，中间是牛头。和 Vinyl_Player_Simulator 的黑胶圆标是一对：
  * 同样 32 格的画布、同样大的黑圆，唱片的纹路换成筹码边上的八个白格。
+ * 放在绿绒上黑的看不清，换成一枚奶白底红格的，颜色见 .mark。
  */
 export function Mark() {
   return (
     <svg className="mark" viewBox="0 0 32 32" aria-hidden="true">
-      <circle cx="16" cy="16" r="15" fill="#111" />
+      <circle className="mark-disc" cx="16" cy="16" r="15" />
       {/* 周长 2π × 13.6 ≈ 85.45，分成 8 份 */}
       <circle
         className="mark-spots"
@@ -37,7 +38,6 @@ export function Mark() {
         cy="16"
         r="13.6"
         fill="none"
-        stroke="#fff"
         strokeWidth="1.7"
         strokeDasharray="3.2 7.481"
       />
