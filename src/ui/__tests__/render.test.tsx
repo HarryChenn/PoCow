@@ -182,7 +182,6 @@ describe('整屏渲染双语快照', () => {
           canStart: false,
         }}
         isHost
-        leaveLabel="Leave"
         onLeave={noop}
         onStart={noop}
         onAddAi={noop}
@@ -191,6 +190,8 @@ describe('整屏渲染双语快照', () => {
     );
     expect(out).toContain('aria-label="K7QX2"');
     expect(count(out, 'class="card-letter"')).toBe(5);
+    // 点标志回首页
+    expect(out).toMatch(/<button class="home" aria-label="Back to Home"/);
   });
 
   it('收到换牌请求：在手牌上方应答，不弹窗遮挡手牌；结束换牌后仍可应答', () => {
@@ -231,7 +232,7 @@ describe('整屏渲染双语快照', () => {
       /<button class="ic glass"[^>]*aria-label="Back to Home"/,
     );
     const out = html(
-      <ExitDialog note="Room closes." exitLabel="Close Room" onExit={noop} onClose={noop} />,
+      <ExitDialog note="Room closes." exitLabel="Close Room" stayLabel="Keep Playing" onExit={noop} onClose={noop} />,
     );
     for (const s of ['Room closes.', 'Close Room', 'Keep Playing']) expect(out).toContain(s);
   });

@@ -88,6 +88,7 @@ export const en = {
   'exit.host': 'The room closes and everyone else is sent out too.',
   'exit.client': 'AI takes over your seat. You can rejoin the room from the home screen.',
   'exit.stay': 'Keep Playing',
+  'exit.stayRoom': 'Stay in Room',
 
   // 摊牌
   'showdown.youWin': 'You win',
@@ -314,6 +315,7 @@ export const zh: Record<Key, string> = {
   'exit.host': '房间会关闭，其他玩家也会一起退出。',
   'exit.client': '座位交给 AI 代打，之后可以从首页回到房间。',
   'exit.stay': '继续打牌',
+  'exit.stayRoom': '留在房间',
 
   'showdown.youWin': '你赢了',
   'showdown.wins': '{names} 赢了',

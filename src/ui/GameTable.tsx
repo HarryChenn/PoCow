@@ -673,6 +673,7 @@ export function GameTable({
         <ExitDialog
           note={exitNote}
           exitLabel={exitLabel}
+          stayLabel={t('exit.stay')}
           onExit={onExit}
           onClose={() => setConfirmExit(false)}
         />

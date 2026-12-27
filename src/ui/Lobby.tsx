@@ -1,9 +1,10 @@
 import { CSSProperties, useState } from 'react';
-import { Check, Copy, LogOut, Play, Plus, X } from 'lucide-react';
+import { Check, Copy, Play, Plus, X } from 'lucide-react';
 import { LobbyView } from '../net/protocol';
 import { useI18n } from '../i18n';
 import { Suit } from '../engine/cards';
 import { Front, IconBtn } from './bits';
+import { ExitDialog } from './ExitDialog';
 import { SUIT_PATH } from './CardFace';
 import { RulesPanel } from './RulesPanel';
 
@@ -15,7 +16,6 @@ interface Props {
   onRemove?: (index: number) => void;
   onStart?: () => void;
   onLeave: () => void;
-  leaveLabel: string;
 }
 
 /** 房间码正好五位，就像发到桌上的一手牌 */
@@ -39,11 +39,18 @@ function CodeCard({ char, suit, i }: { char: string; suit: Suit; i: number }) {
   );
 }
 
-export function Lobby({ lobby, isHost, onAddAi, onRemove, onStart, onLeave, leaveLabel }: Props) {
+export function Lobby({ lobby, isHost, onAddAi, onRemove, onStart, onLeave }: Props) {
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
   const [showRules, setShowRules] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
   const full = lobby.players.length >= lobby.maxPlayers;
+
+  /** 房主一走房间就关了：还有真人在就先问一句 */
+  const goHome = () => {
+    if (isHost && lobby.players.some((p) => p.kind === 'remote')) setConfirmLeave(true);
+    else onLeave();
+  };
 
   const copyCode = async () => {
     try {
@@ -59,11 +66,7 @@ export function Lobby({ lobby, isHost, onAddAi, onRemove, onStart, onLeave, leav
     <>
       <Front
         onRules={() => setShowRules(true)}
-        nav={
-          <IconBtn label={leaveLabel} onClick={onLeave}>
-            <LogOut />
-          </IconBtn>
-        }
+        onHome={goHome}
         table={
           <div className="spread">
             <p>{t('home.roomCode')}</p>
@@ -121,6 +124,15 @@ export function Lobby({ lobby, isHost, onAddAi, onRemove, onStart, onLeave, leav
         </p>
       </Front>
       {showRules && <RulesPanel onClose={() => setShowRules(false)} />}
+      {confirmLeave && (
+        <ExitDialog
+          note={t('exit.host')}
+          exitLabel={t('showdown.closeRoom')}
+          stayLabel={t('exit.stayRoom')}
+          onExit={onLeave}
+          onClose={() => setConfirmLeave(false)}
+        />
+      )}
     </>
   );
 }
