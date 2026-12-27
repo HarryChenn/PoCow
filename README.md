@@ -29,14 +29,14 @@ npm run build  # emit static files to dist/
 
 ### Swap Phase (free-for-all, no turn order)
 
-Everyone acts **at the same time**: swap with the deck, offer a swap to any idle opponent, or finish. A pair mid-swap is locked to each other (shown as "swapping") and cannot act with anyone else; several pairs can swap in parallel. Once everyone finishes, the arrange phase begins.
+Everyone acts **at the same time**: swap with the deck, offer a swap to any idle opponent, or finish. A pair mid-swap is locked to each other (their seats light up) and cannot act with anyone else; several pairs can swap in parallel. Once everyone finishes, the arrange phase begins.
 
 1. **Swap with the deck** — only before you have swapped with any opponent: discard one named card and draw one from the deck. Afterwards you are **out of player swaps** for the round: you cannot offer one, and nobody can pick you. Conversely, **once you swap with a player (whether you offered or accepted), neither of you may use the deck again**.
 2. **Swap with an opponent** — pick an opponent and offer; they may decline. If they accept, **each of you blind-picks one card from the other hand** (you cannot see the faces, you pick by position; both chosen positions flash briefly before the trade). **The same pair may swap at most twice per round** (whoever offers); a decline costs no swap, but you cannot offer to that player again.
 
 ### Hands and Scoring
 
-Your 5 cards split into a 3-card **bottom** (sets the multiplier) and a 2-card **kicker** (sets the power). After swapping comes the **arrange phase**: everyone picks their own 3 bottom cards and confirms — entirely by hand, so **a bad split can leave you with no niu**. Building a good hand is the whole point. Special wins need no split and apply automatically. Once everyone submits, hands are revealed.
+Your 5 cards split into a 3-card **bottom** (sets the multiplier) and a 2-card **kicker** (sets the power). After swapping comes the **arrange phase**: everyone picks their own 3 bottom cards and shows the hand, and **a bad split can leave you with no niu**. Building a good hand is the whole point; tap **Pick for Me** to have the best split picked for you. Special wins need no split and apply automatically. Once everyone submits, hands are revealed.
 
 **Bottom multiplier** (3 cards summing to a multiple of 10 make a *niu*)
 
@@ -122,7 +122,7 @@ src/storage.ts Local preferences (the game still runs when the browser blocks st
 src/i18n/     English/Chinese copy and localization
   dict.ts     Copy dictionary (en is the source of keys; zh is type-checked against it)
   index.tsx   Language context, switcher, interpolation
-  format.ts   Structured hands/log events → text in the current language
+  format.ts   Structured hands and scores → text in the current language
 ```
 
 The engine never produces display text: hand labels and log events are emitted as structured data and rendered per viewer, so in an online game each player reads the table in their own language regardless of the host's.

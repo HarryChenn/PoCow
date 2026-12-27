@@ -1,4 +1,3 @@
-import { LogEntry } from '../engine/game';
 import { Card, totalPoints } from '../engine/cards';
 import { EvalDetail, HandLabel, isNiuBottom } from '../engine/scoring';
 import { Key } from './dict';
@@ -69,30 +68,4 @@ export function detailText(t: TFn, detail: EvalDetail): string {
     payout: detail.payout,
     unit: u,
   });
-}
-
-/** 结构化日志 → 一行战报（座位号经 nameOf 解析为昵称） */
-export function logText(t: TFn, e: LogEntry, nameOf: (seat: number) => string): string {
-  const name = e.seat !== undefined ? nameOf(e.seat) : '';
-  const name2 = e.seat2 !== undefined ? nameOf(e.seat2) : '';
-  switch (e.kind) {
-    case 'round':
-      return t('log.round', { n: e.num ?? 0 });
-    case 'arrange':
-      return t('log.arrange');
-    case 'win':
-      return t('log.win', {
-        names: (e.seats ?? []).map(nameOf).join(t('join.names')),
-        label: e.label ? labelText(t, e.label) : '',
-        payout: e.num ?? 0,
-        unit: unit(t, e.num ?? 0),
-      });
-    case 'swap':
-      return t('log.swap', { name, name2, n: e.num ?? 0 });
-    case 'request':
-    case 'refuse':
-      return t(`log.${e.kind}`, { name, name2 });
-    default:
-      return t(`log.${e.kind}` as Key, { name });
-  }
 }

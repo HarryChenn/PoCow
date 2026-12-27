@@ -1,5 +1,5 @@
-import { CSSProperties, ReactNode, useEffect, useRef, useState } from 'react';
-import { ArrowLeftRight, BookOpen, ChevronLeft, Coffee, Play, Volume2, VolumeX } from 'lucide-react';
+import { CSSProperties, ReactNode, useEffect, useState } from 'react';
+import { BookOpen, ChevronLeft, Coffee, Play, Volume2, VolumeX } from 'lucide-react';
 import { Card } from '../engine/cards';
 import {
   availableTargets,
@@ -8,7 +8,6 @@ import {
   deckSize,
   GameStateLike,
   isBusy,
-  LogKind,
   sessionOf,
 } from '../engine/game';
 import { evaluateChosen, evaluateHand, HandEval } from '../engine/scoring';
@@ -19,28 +18,15 @@ import { RulesPanel } from './RulesPanel';
 import { ExitDialog } from './ExitDialog';
 import { DISCARD, slotKey, useSwapMotion } from './useSwapMotion';
 import { useTableSound } from './useTableSound';
+import { useChatter } from './useChatter';
 import { setSound, soundOn, tap } from './sound';
 import { cardAt, labelAt, winnerAt } from './timing';
 import { IconBtn, useTopColor } from './bits';
 import { ChipFlights, useSettled } from './Chips';
 import { Score } from './Score';
 import { LangSwitch, useI18n } from '../i18n';
-import { detailText, labelText, logText, niuText } from '../i18n/format';
+import { labelText, niuText, scoreText } from '../i18n/format';
 import { sumText, toggleBottom } from './ruleExamples';
-
-/** 座位状态已经写明的事件，不再进战报 */
-const QUIET_LOGS: LogKind[] = ['pass', 'arranged'];
-
-/** 战报里包住名字的记号：文案拼好后再按它切开，把名字单独加粗 */
-const NAME_MARK = '\u0001';
-
-/** 座位上方短暂飘出的字，以视口坐标的中心点定位 */
-interface FloatItem {
-  key: string;
-  text: string;
-  x: number;
-  y: number;
-}
 
 interface Props {
   state: GameStateLike;
@@ -66,7 +52,6 @@ export function GameTable({
 }: Props) {
   const { t } = useI18n();
   const [mode, setMode] = useState<'idle' | 'discard'>('idle');
-  const [floats, setFloats] = useState<FloatItem[]>([]);
   /** 右边的面板一次只开一个 */
   const [panel, setPanel] = useState<'rules' | 'result' | null>(null);
   const [loud, setLoud] = useState(soundOn);
@@ -109,6 +94,7 @@ export function GameTable({
     pickFrom?.id ?? null,
   );
   useTableSound(state, myId);
+  const said = useChatter(state, myId);
   useTopColor('#e9e4da');
 
   const seats = state.players.length;
@@ -129,23 +115,6 @@ export function GameTable({
     setPanel((p) => (p === 'result' ? null : p));
   }, [state.round, state.phase]);
 
-  // 被拒绝时在对方座位上飘字；换牌的飞牌见 useSwapMotion
-  const lastLogId = useRef(state.log[state.log.length - 1]?.id ?? -1);
-  useEffect(() => {
-    for (const e of state.log) {
-      if (e.id <= lastLogId.current) continue;
-      lastLogId.current = e.id;
-      if (e.kind !== 'refuse' || e.seat === undefined || e.seat === myId) continue;
-      const r = document.querySelector(`[data-seat-id="${e.seat}"]`)?.getBoundingClientRect();
-      if (!r) continue;
-      const key = `float-${e.id}`;
-      const at = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-      setFloats((f) => [...f, { key, text: t('table.declined'), ...at }]);
-      setTimeout(() => setFloats((f) => f.filter((i) => i.key !== key)), 1400);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.log]);
-
   const discardCard = (cardId: string) => {
     setMode('idle');
     onAction({ k: 'deckSwap', cardId });
@@ -154,7 +123,7 @@ export function GameTable({
   const isPicked = (cardId: string) =>
     state.sessions.some((x) => x.fromPick === cardId || x.toPick === cardId);
 
-  /** 座位是否在等待其决定（跳动省略号） */
+  /** 座位是否在等待其决定 */
   const isDeciding = (pid: number): boolean => {
     if (state.phase === 'arrange') return !state.players[pid].arrangedDone;
     if (state.phase !== 'exchange') return false;
@@ -164,81 +133,83 @@ export function GameTable({
     return (pid === ses.from ? ses.fromPick : ses.toPick) === null;
   };
 
-  const partnerName = (pid: number): string | null => {
+  /** 牌友说的话：正在问人换牌 > 刚说的一句 > 还在想（三个点） */
+  const bubble = (pid: number): ReactNode => {
+    if (result || dealing) return null;
     const ses = sessionOf(state, pid);
-    if (!ses) return null;
-    const partner = pid === ses.from ? ses.to : ses.from;
-    return partner === myId ? t('table.you') : state.players[partner].name;
-  };
-
-  const phaseText = (): ReactNode => {
-    if (away) return t('table.awayTag');
-    if (state.phase === 'showdown') return t('table.phase.showdown');
-    const total = state.players.length;
-    const done = state.players.filter((p) =>
-      state.phase === 'arrange' ? p.arrangedDone : p.passed,
-    ).length;
+    const line = said[pid];
+    if (ses?.stage === 'pending' && ses.from === pid) {
+      return ses.to === myId ? (
+        <span className="say say-you">{t('say.askYou')}</span>
+      ) : (
+        <span className="say">{t('say.ask')}</span>
+      );
+    }
+    if (line) {
+      return (
+        <span key={line} className="say">
+          {t(line)}
+        </span>
+      );
+    }
     return (
-      <>
-        <span className="phase-name">{t(`table.phase.${state.phase}`)} · </span>
-        {t(`table.phase.${state.phase}Count`, { done, total })}
-      </>
+      isDeciding(pid) && (
+        <span className="say think-dots">
+          <i />
+          <i />
+          <i />
+        </span>
+      )
     );
   };
 
   /** 桌上还有别的真人时才需要区分谁是 AI */
   const markAi = opponents.some((p) => p.isHuman || p.away);
 
-  /** 对手座位下方只有一个状态位：换牌按钮 > 当前状态 */
+  /** 对手的牌下面只有一个位置：能换就是按钮，不能换就写为什么 */
   const seatStatus = (p: (typeof opponents)[number]): ReactNode => {
-    const text = (s: string) => <span className="status-text">{s}</span>;
-    if (state.phase === 'arrange') return p.arrangedDone && text(t('table.arrangedChip'));
-    if (state.phase !== 'exchange') return null;
-    const partner = partnerName(p.id);
-    if (partner) return text(t('table.swappingWith', { name: partner }));
+    if (state.phase === 'arrange') return p.arrangedDone && t('table.arrangedChip');
+    if (state.phase !== 'exchange' || isBusy(state, p.id)) return null;
     if (iAmFree && !discarding && targets.includes(p.id)) {
       return (
-        <button className="seat-swap" onClick={() => onAction({ k: 'request', to: p.id })}>
-          <ArrowLeftRight />
+        <button
+          className="swap seat-swap"
+          aria-label={t('table.swapWith', { name: p.name })}
+          onClick={() => onAction({ k: 'request', to: p.id })}
+        >
           {t((me.swapsWith[p.id] ?? 0) > 0 ? 'table.swapAgain' : 'table.swapBtn')}
         </button>
       );
     }
-    if (p.passed) return text(t('table.passedChip'));
-    if (me.refusedMe.includes(p.id)) return text(t('table.declined'));
-    const swapped = me.swapsWith[p.id] ?? 0;
-    return swapped > 0 && text(t('table.swappedWithYou', { n: swapped }));
+    if (p.passed) return t('table.passedChip');
+    if (me.refusedMe.includes(p.id)) return t('table.declined');
+    return (me.swapsWith[p.id] ?? 0) >= 2 && t('table.swappedOut');
   };
 
   const bottom = me.hand.filter((c) => bottomSel.includes(c.id));
 
-  /** 手牌上方的读数：换牌时为最佳拆法，拆分时为当前所选 */
-  const describe = (ev: HandEval) => (
-    <>
-      <b>{labelText(t, ev.label)}</b> {detailText(t, ev.detail)}
-    </>
-  );
+  /** 手牌上方的读数：这手牌叫什么、赢了值几分。怎么算的看规则和明细 */
+  const describe = (ev: HandEval) => {
+    const score = scoreText(t, ev.detail.payout);
+    return (
+      <>
+        <b>{labelText(t, ev.label)}</b> {result ? score : t('table.worth', { score })}
+      </>
+    );
+  };
   const readout = (): ReactNode => {
     if (result) return describe(result.evals[myId]);
-    if (state.phase === 'exchange') {
-      return (
-        <>
-          {t('table.bestSplit')} {describe(best)}
-        </>
-      );
-    }
-    if (hopeless) return describe(best);
+    if (state.phase === 'exchange' || hopeless) return describe(best);
     const chosen = me.arrangedDone ? me.chosenBottom : bottomSel;
-    if (me.arrangedDone || chosen?.length === 3) {
-      return describe(evaluateChosen(me.hand, chosen));
-    }
-    return bottom.length > 0 && <b>{sumText(bottom)}</b>;
+    return (
+      (me.arrangedDone || chosen?.length === 3) && describe(evaluateChosen(me.hand, chosen))
+    );
   };
   /** 排成几列：手机上一行最多四家，再多就分两行 */
   const perRow = opponents.length > 4 ? Math.ceil(opponents.length / 2) : opponents.length;
 
-  /** 手牌下方：一句提示 + 对应按钮，任一时刻只有一组 */
-  const dock = (): { prompt?: ReactNode; waiting?: boolean; actions?: ReactNode } => {
+  /** 手牌上方：一句话 + 对应按钮，任一时刻只有一组。wait 是「等别人」，写得淡一点 */
+  const dock = (): { prompt?: ReactNode; wait?: ReactNode; actions?: ReactNode } => {
     if (away) {
       return {
         prompt: t('table.awayBanner'),
@@ -251,12 +222,7 @@ export function GameTable({
     }
     if (pendingToMe && mySession) {
       return {
-        prompt: (
-          <>
-            <b>{t('table.requestAsk', { name: state.players[mySession.from].name })}</b>{' '}
-            {t('table.requestAskSub')}
-          </>
-        ),
+        prompt: t('table.requestAsk', { name: state.players[mySession.from].name }),
         actions: (
           <>
             <button className="pill" onClick={() => onAction({ k: 'respond', accept: true })}>
@@ -273,54 +239,48 @@ export function GameTable({
       // 双方都已选定：两张牌正在互飞，无需再提示
       if (mySession.fromPick !== null && mySession.toPick !== null) return {};
       return myPickDone
-        ? { prompt: t('table.pickedWait'), waiting: true }
-        : { prompt: <b>{t('table.pickHint', { name: pickFrom.name })}</b> };
+        ? { wait: t('table.pickedWait', { name: pickFrom.name }) }
+        : { prompt: t('table.pickHint', { name: pickFrom.name }) };
     }
     if (iRequested && myPartnerId !== null) {
-      return {
-        prompt: t('table.requestWait', { name: state.players[myPartnerId].name }),
-        waiting: true,
-      };
+      return { wait: t('table.requestWait', { name: state.players[myPartnerId].name }) };
     }
     if (state.phase === 'arrange') {
-      if (me.arrangedDone) return { prompt: t('table.arrangedWait'), waiting: true };
-      if (hopeless) {
-        return {
-          prompt: t('table.arrangeNone'),
-          actions: (
+      if (me.arrangedDone) return { wait: t('table.arrangedWait') };
+      const ready = hopeless || bottomSel.length === 3;
+      return {
+        prompt: hopeless ? (
+          t('table.arrangeNone')
+        ) : ready ? (
+          <>
+            {sumText(bottom)} <small>{niuText(t, bottom)}</small>
+          </>
+        ) : (
+          t('table.arrangeHint')
+        ),
+        actions: (
+          <>
             <button
               className="pill"
-              onClick={() => onAction({ k: 'arrange', bottomIds: bestBottomIds(me.hand) })}
+              disabled={!ready}
+              onClick={() =>
+                onAction({ k: 'arrange', bottomIds: hopeless ? bestBottomIds(me.hand) : bottomSel })
+              }
             >
               {t('table.showHand')}
             </button>
-          ),
-        };
-      }
-      return {
-        prompt:
-          bottom.length === 3 ? (
-            <>
-              <b>{sumText(bottom)}</b> {niuText(t, bottom)}
-            </>
-          ) : (
-            t('table.arrangeHint')
-          ),
-        actions: (
-          <button
-            className="pill"
-            disabled={bottomSel.length !== 3}
-            onClick={() => onAction({ k: 'arrange', bottomIds: bottomSel })}
-          >
-            {t('table.confirmArrange')}
-          </button>
+            {!hopeless && (
+              <button className="pill light" onClick={() => setBottomSel(bestBottomIds(me.hand))}>
+                {t('table.helpMe')}
+              </button>
+            )}
+          </>
         ),
       };
     }
     if (result) {
       return {
-        prompt: !canNextRound && t('showdown.waitHost'),
-        waiting: true,
+        wait: !canNextRound && t('showdown.waitHost'),
         actions: (
           <>
             {canNextRound && (
@@ -343,11 +303,15 @@ export function GameTable({
       };
     }
     if (state.phase !== 'exchange') return {};
-    if (me.passed) return { prompt: t('table.passedWait'), waiting: true };
+    if (me.passed) return { wait: t('table.passedWait') };
     if (!iAmFree) return {};
     if (discarding) {
       return {
-        prompt: t('table.discardHint'),
+        prompt: (
+          <>
+            {t('table.discardHint')} <small>{t('table.discardNote')}</small>
+          </>
+        ),
         actions: (
           <button className="pill light" onClick={() => setMode('idle')}>
             {t('table.cancel')}
@@ -355,25 +319,20 @@ export function GameTable({
         ),
       };
     }
+    // 能换的地方都挂着「换牌」，这里只管问一句
+    const canSwap = targets.length > 0 || deckOpen;
     return {
-      prompt:
-        targets.length > 0
-          ? t(deckOpen ? 'table.hintBoth' : 'table.hintPlayers')
-          : deckOpen && t('table.hintDeck'),
+      prompt: canSwap && t(me.hasActed ? 'table.hintAgain' : 'table.hint'),
+      wait: !canSwap && t('table.hintBusy'),
       actions: (
-        <>
-          <button className="pill light" disabled={!deckOpen} onClick={() => setMode('discard')}>
-            {t('table.deckSwapBtn')}
-          </button>
-          <button className="pill" onClick={() => onAction({ k: 'pass' })}>
-            {t('table.passBtn')}
-          </button>
-        </>
+        <button className="pill" onClick={() => onAction({ k: 'pass' })}>
+          {t('table.passBtn')}
+        </button>
       ),
     };
   };
   // 牌还没发完，先不催着出手
-  const { prompt, waiting, actions } = dealing ? {} : dock();
+  const { prompt, wait, actions } = dealing ? {} : dock();
 
   /** 对手亮出来的牌：底牌在前、踢脚在后，中间隔开 */
   const shown = (pid: number): Card[] => {
@@ -398,12 +357,15 @@ export function GameTable({
         // 座位沿桌边排成一道弧：中间的靠上，两边的靠下、往里歪
         const middle = (opponents.length - 1) / 2;
         const across = middle ? (i - middle) / middle : 0;
+        // 手机上分行坐：这一行里靠哪边，气泡就往另一边让，不出屏幕
+        const inRow = Math.min(perRow, opponents.length - Math.floor(i / perRow) * perRow);
+        const side = inRow > 1 ? ((i % perRow) / (inRow - 1)) * 2 - 1 : 0;
         return (
           <div
             key={p.id}
             data-seat-id={p.id}
             className={cls.join(' ')}
-            style={{ '--x': across } as CSSProperties}
+            style={{ '--x': across, '--side': side } as CSSProperties}
           >
             <div className="seat-head">
               <strong title={p.name}>{p.name}</strong>
@@ -440,21 +402,15 @@ export function GameTable({
                   markAi && !p.isHuman && <span className="tag">AI</span>
                 ))}
             </div>
+            <div className="say-spot">{bubble(p.id)}</div>
             <div className="seat-status">
               {ev ? (
                 <span className="seat-eval fade-in" style={after(labelAt(rowOf(p.id)))}>
                   <strong>{labelText(t, ev.label)}</strong>
-                  <span>{detailText(t, ev.detail)}</span>
+                  <span>{scoreText(t, ev.detail.payout)}</span>
                 </span>
               ) : (
                 !dealing && seatStatus(p)
-              )}
-              {isDeciding(p.id) && (
-                <span className="think-dots">
-                  <i />
-                  <i />
-                  <i />
-                </span>
               )}
             </div>
           </div>
@@ -465,7 +421,7 @@ export function GameTable({
 
   /** 摊牌时桌面中央：先写「摊牌」，全部亮完才报赢家 */
   const verdict = () => {
-    const { winners, evals } = result!;
+    const { winners, evals, payout } = result!;
     const iWin = winners.length === 1 && winners[0] === myId;
     const names = winners.map((w) => state.players[w].name).join(t('join.names'));
     return (
@@ -481,7 +437,8 @@ export function GameTable({
           </span>
         </h1>
         <p className="fade-in" style={after(winnerAt(seats))}>
-          {describe(evals[winners[0]])}
+          <b>{labelText(t, evals[winners[0]].label)}</b>{' '}
+          {t('showdown.pays', { score: scoreText(t, payout) })}
         </p>
       </div>
     );
@@ -505,6 +462,7 @@ export function GameTable({
       <button
         className={discarding ? 'deck deck-on' : 'deck'}
         disabled={!deckOpen || dealing}
+        aria-label={t(deckOpen ? 'table.deckSwap' : 'table.deck', { n: deckLeft })}
         onClick={() => setMode(discarding ? 'idle' : 'discard')}
       >
         <span className="deck-stack">
@@ -513,20 +471,8 @@ export function GameTable({
             <CardView key={i} hidden slot={i === layers - 1 ? 'deck' : undefined} />
           ))}
         </span>
-        <span className="deck-count">{t('table.deck', { n: deckLeft })}</span>
+        {deckOpen && !discarding && !dealing && <span className="swap">{t('table.swapBtn')}</span>}
       </button>
-      <div className="feed">
-        {state.log
-          .filter((e) => !QUIET_LOGS.includes(e.kind))
-          .slice(-3)
-          .map((e) => (
-            <div key={e.id}>
-              {logText(t, e, (seat) => NAME_MARK + state.players[seat].name + NAME_MARK)
-                .split(NAME_MARK)
-                .map((s, i) => (i % 2 ? <b key={i}>{s}</b> : s))}
-            </div>
-          ))}
-      </div>
     </div>
   );
 
@@ -562,10 +508,10 @@ export function GameTable({
       className={settled && result!.winners.includes(myId) ? 'hand-area winner' : 'hand-area'}
       data-seat-id={myId}
     >
-      {/* 有人来问时浮起一张白卡，别的时候只占位，不推动布局 */}
+      {/* 没话说的时候也占着位置，不推动布局 */}
       <div className={pendingToMe ? 'dock dock-ask' : 'dock'}>
-        <div className={waiting ? 'prompt prompt-wait' : 'prompt'} aria-live="polite">
-          {prompt}
+        <div className={wait ? 'prompt prompt-wait' : 'prompt'} aria-live="polite">
+          {prompt || wait}
         </div>
         <div className="row">{actions}</div>
       </div>
@@ -622,7 +568,7 @@ export function GameTable({
         </IconBtn>
         <div className="info glass">
           <strong>{t('table.round', { n: state.round })}</strong>
-          <span>{phaseText()}</span>
+          <span>{t(away ? 'table.awayTag' : `table.phase.${state.phase}`)}</span>
         </div>
         <div className="cluster glass">
           {!away && (
@@ -647,12 +593,6 @@ export function GameTable({
       {opponentsRow}
       {stage}
       {myHand}
-
-      {floats.map((f) => (
-        <div key={f.key} className="float-text" style={{ left: f.x, top: f.y }}>
-          {f.text}
-        </div>
-      ))}
 
       {flightLayer}
       {settled && <ChipFlights key={state.round} deltas={result!.deltas} />}
