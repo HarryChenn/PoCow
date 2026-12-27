@@ -35,7 +35,8 @@ export interface AiOptions {
   rng?: () => number;
 }
 
-const DEFAULT_SAMPLES = 400;
+/** 少了噪声会盖过分差：400 时约每 250 次就有一次拿着对子大牌还去换 */
+const DEFAULT_SAMPLES = 2000;
 /** 换牌的期望收益要超过这个分差才动手，避免为采样噪声来回折腾 */
 const MARGIN = 0.1;
 

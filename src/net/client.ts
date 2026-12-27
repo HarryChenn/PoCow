@@ -62,7 +62,8 @@ export class ClientSession {
     const roomCode = normalizeCode(code);
     const ticket = loadRejoin();
     const token = ticket?.code === roomCode ? ticket.token : undefined;
-    this.peer.on('open', () => {
+    // 只连一次：信令断开重连也会再触发 open，不能重复报到
+    this.peer.once('open', () => {
       const conn = this.peer.connect(peerIdForCode(roomCode), { reliable: true });
       this.conn = conn;
       conn.on('open', () => conn.send({ t: 'hello', name, token } satisfies ClientMsg));
@@ -86,6 +87,8 @@ export class ClientSession {
       conn.on('error', () => this.fail('net.connError'));
     });
     this.peer.on('error', (err) => {
+      // 入座以后牌局走点对点连接，信令断了照样能打；真断线由 conn 的 close / error 报
+      if (this.welcomed) return;
       const type = (err as { type?: string }).type;
       this.fail(
         type === 'peer-unavailable' ? 'net.noRoom' : 'net.serviceFail',
