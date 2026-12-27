@@ -25,7 +25,11 @@ export function texasValue(cards: Card[]): number[] {
   let straightHigh = 0;
   const distinct = [...new Set(ranks)];
   if (distinct.length === 5) {
-    if (distinct[0] - distinct[4] === 4) straightHigh = distinct[0];
+    if (distinct[0] === 15) {
+      // 王只接在 K 后面（和五张顺子同一条规则）：10-J-Q-K-王 是最大的顺子，
+      // J-Q-K-A-王 不是。点数按 15、14 挨着算会正好弄反
+      if (distinct[1] === 13 && distinct[4] === 10) straightHigh = 15;
+    } else if (distinct[0] - distinct[4] === 4) straightHigh = distinct[0];
     // A-2-3-4-5 特例（wheel）
     if (distinct[0] === 14 && distinct[1] === 5 && distinct[1] - distinct[4] === 3) straightHigh = 5;
   }

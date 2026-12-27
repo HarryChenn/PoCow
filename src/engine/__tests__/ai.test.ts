@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Card, makeDeck, shuffle, Suit } from '../cards';
 import { createGame, doPass, doPick, doRequest, doRespond, GameState } from '../game';
 import { evaluateChosen } from '../scoring';
@@ -21,7 +21,25 @@ function table(hands: Card[][]): GameState {
 const NIU_PAIR = [c(10, 'S'), c(12, 'H'), c(13, 'D'), c(9, 'S'), c(9, 'H')]; // 牛 + 对子，牌力 7
 const NO_NIU = [c(2, 'S'), c(3, 'H'), c(4, 'D'), c(6, 'C'), c(8, 'S')]; // 任意 3 张都凑不成 10 的倍数
 
+/** 固定随机数：测的是判断对不对，不该让采样的运气决定能不能部署 */
+function seeded(seed: number) {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 describe('电脑玩家', () => {
+  beforeEach(() => {
+    vi.spyOn(Math, 'random').mockImplementation(seeded(1));
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('牌已经很强就不换', () => {
     const s = table([NIU_PAIR]);
     expect(aiChooseAction(s, 0)).toEqual({ type: 'pass' });
