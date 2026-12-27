@@ -1,6 +1,6 @@
 """切字体，产物都不手改：
   src/fonts/sc.css、sc-ui.woff2  界面文案用到的汉字，单独一份小字体；别的字（玩家昵称）按需取原来那一百块
-  src/fonts/face.woff2           牌面点数用的 Archivo，只有「A J Q K 0–9 JOKER ×」
+  src/fonts/face.woff2           牌面点数用的 Archivo，只有大写字母、数字和 ×（房间码也印在牌面上）
 原来的思源黑体按字频切成一百块，界面几百个字散在二十来块里，首屏要多下半兆。
 用法：pip install fonttools brotli；python3 tools/font.py
 文案添了新字就重跑一次，src/fonts/__tests__/font.test.ts 会提醒。
@@ -76,7 +76,7 @@ for n, r in faces:
 sheet += FACE % ('./sc-ui.woff2', span(cmap))
 open(OUT + 'sc.css', 'w', encoding='utf8').write(sheet)
 
-# 牌面点数：定死字宽字重，只要十几个字形
+# 牌面点数：定死字宽字重，只要几十个字形
 f = TTFont('node_modules/@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2')
-f = instantiateVariableFont(f, {'wdth': 82, 'wght': 700}); subset(f, [ord(c) for c in 'AJQKOER0123456789×'])
+f = instantiateVariableFont(f, {'wdth': 82, 'wght': 700}); subset(f, [ord(c) for c in 'ABCDEFGHJKMNOPQRSTUVWXYZ0123456789×'])
 f.flavor = 'woff2'; f.save(OUT + 'face.woff2'); print('牌面', os.path.getsize(OUT + 'face.woff2'), 'B')

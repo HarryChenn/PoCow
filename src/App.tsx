@@ -152,7 +152,6 @@ function Game() {
           onRemove={(i) => hostRef.current?.removeSeat(i)}
           onStart={() => hostRef.current?.startGame()}
           onLeave={goHome}
-          leaveLabel={t('showdown.closeRoom')}
         />
       );
     }
@@ -173,9 +172,7 @@ function Game() {
       );
     }
     if (lobby) {
-      return (
-        <Lobby lobby={lobby} isHost={false} onLeave={goHome} leaveLabel={t('showdown.leaveRoom')} />
-      );
+      return <Lobby lobby={lobby} isHost={false} onLeave={goHome} />;
     }
   }
 
