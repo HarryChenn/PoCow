@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { en, zh } from '../dict';
 import { translate } from '../index';
-import { detailText, labelText, logText } from '../format';
+import { detailText, fmtNum, labelText, logText } from '../format';
 import { LogEntry } from '../../engine/game';
 import { evaluateHand } from '../../engine/scoring';
 import { Card, JOKER_RANK, Suit } from '../../engine/cards';
@@ -130,5 +130,14 @@ describe('结构化数据按语言渲染', () => {
         expect(line.length).toBeGreaterThan(0);
       }
     }
+  });
+});
+
+describe('分数', () => {
+  it('平分累积的浮点零头不露出来', () => {
+    expect(fmtNum(0.1 + 0.2 - 0.3)).toBe('0');
+    expect(fmtNum(-1e-15)).toBe('0');
+    expect(fmtNum(7 / 3 + 7 / 3 + 7 / 3)).toBe('7');
+    expect(fmtNum(-7 / 3)).toBe('−2.3');
   });
 });

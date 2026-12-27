@@ -6,6 +6,7 @@ import { Key } from '../i18n/dict';
 import { detailText, labelText, niuText } from '../i18n/format';
 import { CardView } from './CardView';
 import { CloseIcon, SwapIcon } from './icons';
+import { useEscape } from './useEscape';
 import {
   cards,
   practiceHand,
@@ -332,14 +333,12 @@ function SwapTab() {
 export function RulesModal({ onClose, initialTab = 'win', hand }: Props) {
   const { t } = useI18n();
   const [tab, setTab] = useState<RulesTab>(initialTab);
+  useEscape(onClose);
 
   return (
     <div
       className="overlay"
       onClick={onClose}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') onClose();
-      }}
     >
       <div
         className="dialog rules"

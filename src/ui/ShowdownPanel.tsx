@@ -10,14 +10,18 @@ interface Props {
   myId: number;
   canNextRound: boolean;
   onNextRound: () => void;
+  /** 离桌时先回到座位，才能开下一局 */
+  onBack: () => void;
   exitLabel: string;
   onExit: () => void;
 }
 
-/** 摊牌节奏：逐家亮牌，每家内部逐张翻牌，最后揭晓赢家 */
+/** 摊牌节奏（秒）：逐家亮牌，每家内部逐张翻牌，最后揭晓赢家 */
 const BASE = 0.35;
 const ROW_STEP = 0.55;
 const CARD_STEP = 0.09;
+/** 几个人的桌子，多久后揭晓赢家 */
+export const winnerAt = (players: number) => BASE + players * ROW_STEP + 0.25;
 
 function FlipCard({ card, delay }: { card: Card; delay: number }) {
   return (
@@ -30,10 +34,18 @@ function FlipCard({ card, delay }: { card: Card; delay: number }) {
   );
 }
 
-export function ShowdownPanel({ state, myId, canNextRound, onNextRound, exitLabel, onExit }: Props) {
+export function ShowdownPanel({
+  state,
+  myId,
+  canNextRound,
+  onNextRound,
+  onBack,
+  exitLabel,
+  onExit,
+}: Props) {
   const { t } = useI18n();
   const result = state.result!;
-  const winDelay = BASE + state.players.length * ROW_STEP + 0.25;
+  const winDelay = winnerAt(state.players.length);
   const reveal = (s: number): CSSProperties => ({ animationDelay: `${s}s` });
 
   return (
@@ -93,7 +105,11 @@ export function ShowdownPanel({ state, myId, canNextRound, onNextRound, exitLabe
           <button className="btn" onClick={onExit}>
             {exitLabel}
           </button>
-          {canNextRound ? (
+          {state.players[myId].away ? (
+            <button className="btn btn-primary" onClick={onBack}>
+              {t('table.comeBack')}
+            </button>
+          ) : canNextRound ? (
             <button className="btn btn-primary" onClick={onNextRound}>
               {t('showdown.next')}
             </button>

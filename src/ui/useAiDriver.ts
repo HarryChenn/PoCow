@@ -11,14 +11,15 @@ import {
   isBusy,
   startRound,
 } from '../engine/game';
+import { winnerAt } from './ShowdownPanel';
 import { aiArrange, aiChooseAction, aiPickFromOpponent, aiRespond, BotMemory } from '../engine/ai';
 
 const AI_DELAY = 550;
 const PICK_DELAY = 400;
 /** 双方选定后先高亮片刻，看清各选了哪张，再互换（飞牌在互换之后播） */
 const REVEAL_DELAY = 650;
-/** 本机玩家（0 号位，单机/房主）离桌时，摊牌停留这么久后自动开下一局 */
-const AWAY_NEXT_ROUND_DELAY = 5000;
+/** 本机玩家（0 号位，单机/房主）离桌时，揭晓赢家后停这么久再自动开下一局 */
+const AWAY_NEXT_ROUND_DELAY = 4000;
 
 /** 真人都结束换牌后，电脑之间加快节奏，不让人干等 */
 const HURRY = 0.5;
@@ -50,7 +51,7 @@ export function useAiDriver(
       if (!state.players[0].away) return;
       const t = setTimeout(
         () => apply((g) => (g.phase === 'showdown' && g.players[0].away ? startRound(g) : g)),
-        AWAY_NEXT_ROUND_DELAY,
+        winnerAt(state.players.length) * 1000 + AWAY_NEXT_ROUND_DELAY,
       );
       return () => clearTimeout(t);
     }
