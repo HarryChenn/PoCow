@@ -28,13 +28,13 @@ interface FrontProps {
   onRules: () => void;
   /** 桌上摆的东西 */
   table: ReactNode;
-  /** 顶栏多出来的按钮 */
-  nav?: ReactNode;
+  /** 点标志回首页；已经在首页就不传 */
+  onHome?: () => void;
   children: ReactNode;
 }
 
 /** 首页和大厅：左边一张牌桌伸进来（手机上从顶上伸下来），右边白底写字 */
-export function Front({ onRules, table, nav, children }: FrontProps) {
+export function Front({ onRules, table, onHome, children }: FrontProps) {
   const { t } = useI18n();
   useTopColor('#1f5e44');
   return (
@@ -44,9 +44,19 @@ export function Front({ onRules, table, nav, children }: FrontProps) {
         {table}
       </div>
       <nav className="nav">
-        <Mark />
+        {onHome ? (
+          <button
+            className="home"
+            aria-label={t('showdown.backHome')}
+            title={t('showdown.backHome')}
+            onClick={onHome}
+          >
+            <Mark />
+          </button>
+        ) : (
+          <Mark />
+        )}
         <div>
-          {nav}
           <IconBtn label={t('home.viewRules')} onClick={onRules}>
             <BookOpen />
           </IconBtn>

@@ -796,9 +796,29 @@ b {
   margin-right: -0.7rem;
 }
 
-.nav > .mark {
+.nav .mark {
   width: 34px;
   height: 34px;
+  transition: transform 0.2s var(--ease);
+}
+
+/* 标志就是回首页的按钮；点得到的范围比看到的大一圈 */
+.home {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: -5px;
+  border-radius: 50%;
+}
+
+.home:hover .mark {
+  transform: scale(1.1);
+}
+
+.home:focus-visible {
+  outline-color: #fff;
+  outline-offset: 0;
 }
 
 .nav .ic {
