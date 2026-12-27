@@ -2,6 +2,7 @@ import { CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'rea
 import { Card } from '../engine/cards';
 import { GameStateLike } from '../engine/game';
 import { CardView } from './CardView';
+import { DEAL_MS, dealStep } from './timing';
 
 const FLIGHT_MS = 720;
 /** 与牌堆换牌：弃牌先走，摸的牌稍后跟上 */
@@ -9,15 +10,16 @@ const DRAW_DELAY_MS = 140;
 /** 新到手的牌落地后高亮时长，与 .fresh 一致 */
 const FRESH_MS = 1800;
 /** 被选中的牌抬起的高度（占牌高），与 .picked 一致 */
-const PICK_LIFT = 0.14;
+const PICK_LIFT = 0.18;
 /** 别人与牌堆换了哪一张不公开，统一从中间那张起落 */
 const MIDDLE = 2;
 
-/** 牌位的视口中心与牌宽 */
+/** 牌位的视口中心、牌宽和倾斜角度 */
 interface Spot {
   x: number;
   y: number;
   w: number;
+  r: number;
 }
 
 interface Flight {
@@ -25,8 +27,10 @@ interface Flight {
   from: Spot;
   to: Spot;
   delay: number;
-  /** 落点牌位：落地前那里空着；飞向牌堆的没有 */
+  /** 落点牌位：落地前那里空着 */
   slot?: string;
+  /** 开局发牌：贴着桌面滑过去，不走弧线 */
+  deal?: boolean;
   /** 与本人有关的牌才知道牌面：送出时翻成背面，到手时翻开 */
   front?: Card;
   turn?: 'up' | 'down';
@@ -46,16 +50,34 @@ const useBeforePaint = typeof window === 'undefined' ? useEffect : useLayoutEffe
 
 export const slotKey = (seat: number, index: number) => `${seat}:${index}`;
 
-/** 牌位的静止位置：去掉悬停、抬起等进行中的位移 */
+/** 弃牌堆最上面那张 */
+export const DISCARD = 'discard';
+
+const stillMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** 手里的牌成扇形、对手的座位沿桌边排开，牌位的倾斜要把外层的也算上 */
+function tilt(el: Element | null): number {
+  let deg = 0;
+  for (let e = el; e && !e.classList.contains('table-screen'); e = e.parentElement) {
+    deg += parseFloat(getComputedStyle(e).rotate) || 0;
+  }
+  return deg;
+}
+
+/** 牌位的静止位置：去掉悬停、抬起等进行中的位移（沿牌自己的方向，所以要转回来） */
 function spotOf(slot: string, lifted = false): Spot | null {
-  const el = document.querySelector(`[data-slot="${slot}"]`);
+  const el = document.querySelector<HTMLElement>(`[data-slot="${slot}"]`);
   if (!el) return null;
-  const r = el.getBoundingClientRect();
+  const box = el.getBoundingClientRect();
   const m = new DOMMatrixReadOnly(getComputedStyle(el).transform);
+  const r = tilt(el);
+  const up = (lifted ? el.offsetHeight * PICK_LIFT : 0) + m.m42;
+  const rad = (r * Math.PI) / 180;
   return {
-    x: r.left + r.width / 2 - m.m41,
-    y: r.top + r.height / 2 - m.m42 - (lifted ? r.height * PICK_LIFT : 0),
-    w: r.width,
+    x: box.left + box.width / 2 - m.m41 * Math.cos(rad) + up * Math.sin(rad),
+    y: box.top + box.height / 2 - m.m41 * Math.sin(rad) - up * Math.cos(rad),
+    w: el.offsetWidth,
+    r,
   };
 }
 
@@ -71,12 +93,30 @@ export function useSwapMotion(state: GameStateLike, myId: number, stageSeat: num
   // 从当前日志末尾开始：中途重新入座时不补播旧事件
   const lastLogId = useRef(state.log[state.log.length - 1]?.id ?? -1);
   const hand = state.players[myId].hand;
-  const last = useRef({ round: state.round, hand });
+  // 刚开的一局从发牌演起；中途坐回来的直接看到牌
+  const opening = state.log[state.log.length - 1]?.kind === 'round';
+  const last = useRef({ round: opening ? 0 : state.round, hand });
   const picks = useRef(new Map<string, Picks>());
 
   const markFresh = (id: string) => {
     setFreshIds((f) => [...f, id]);
     setTimeout(() => setFreshIds((f) => f.filter((x) => x !== id)), FRESH_MS);
+  };
+
+  /** 从自己开始，一人一张，转五圈 */
+  const deal = (): Flight[] => {
+    const deck = spotOf('deck');
+    const n = state.players.length;
+    if (!deck) return [];
+    return Array.from({ length: n * 5 }, (_, k): Flight | null => {
+      const seat = (myId + (k % n)) % n;
+      const index = Math.floor(k / n);
+      const slot = slotKey(seat, index);
+      const to = spotOf(slot);
+      if (!to) return null;
+      const f: Flight = { key: seq.current++, from: deck, to, slot, delay: k * dealStep(n), deal: true };
+      return seat === myId ? { ...f, front: hand[index], turn: 'up' } : f;
+    }).filter((f) => f !== null);
   };
 
   useBeforePaint(() => {
@@ -87,7 +127,7 @@ export function useSwapMotion(state: GameStateLike, myId: number, stageSeat: num
 
     if (before.round !== state.round) {
       picks.current.clear();
-      setFlights([]);
+      setFlights(opening && !stillMotion() ? deal() : []);
       return;
     }
 
@@ -102,7 +142,7 @@ export function useSwapMotion(state: GameStateLike, myId: number, stageSeat: num
     ) => {
       if (!from || !to) return;
       const f: Flight = { key: seq.current++, from, to, delay };
-      if (taker) f.slot = slotKey(...taker);
+      f.slot = taker ? slotKey(...taker) : DISCARD;
       if (taker?.[0] === myId) Object.assign(f, { front: hand[taker[1]], turn: 'up' });
       if (giver?.[0] === myId) Object.assign(f, { front: before.hand[giver[1]], turn: 'down' });
       next.push(f);
@@ -115,7 +155,7 @@ export function useSwapMotion(state: GameStateLike, myId: number, stageSeat: num
           e.seat === myId ? hand.findIndex((c, i) => c.id !== before.hand[i]?.id) : MIDDLE;
         const at = spotOf(slotKey(e.seat, index));
         const deck = spotOf('deck');
-        fly(at, deck, [e.seat, index], null);
+        fly(at, spotOf(DISCARD), [e.seat, index], null);
         fly(deck, at, null, [e.seat, index], DRAW_DELAY_MS);
       }
       if (e.kind === 'swap' && e.seat2 !== undefined) {
@@ -143,7 +183,7 @@ export function useSwapMotion(state: GameStateLike, myId: number, stageSeat: num
       });
     }
 
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const still = stillMotion();
     if (!still && next.length > 0) setFlights((f) => [...f, ...next]);
     // 没有飞牌可等的新牌（减弱动效、找不到起点）：直接高亮
     hand.forEach((c, i) => {
@@ -155,11 +195,15 @@ export function useSwapMotion(state: GameStateLike, myId: number, stageSeat: num
 
   const land = (f: Flight) => {
     setFlights((all) => all.filter((x) => x.key !== f.key));
-    if (f.turn === 'up' && f.front) markFresh(f.front.id);
+    if (f.turn === 'up' && f.front && !f.deal) markFresh(f.front.id);
   };
 
   return {
     freshIds,
+    /** 还在发牌 */
+    dealing: flights.some((f) => f.deal),
+    /** 正飞向弃牌堆的张数 */
+    discarding: flights.filter((f) => f.slot === DISCARD).length,
     /** 该牌位的牌还在路上 */
     inAir: (seat: number, index: number) => flights.some((f) => f.slot === slotKey(seat, index)),
     /** 该座位还有牌在路上 */
@@ -172,14 +216,17 @@ export function useSwapMotion(state: GameStateLike, myId: number, stageSeat: num
 function FlightCard({ flight, onLand }: { flight: Flight; onLand: (f: Flight) => void }) {
   const path = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
-  const { from, to, delay, front, turn } = flight;
+  const { from, to, delay, front, turn, deal } = flight;
+  const ms = deal ? DEAL_MS : FLIGHT_MS;
   const width = Math.max(from.w, to.w);
 
   useBeforePaint(() => {
     const dx = to.x - from.x;
     const dy = to.y - from.y;
     const dist = Math.hypot(dx, dy) || 1;
-    const bend = Math.min(80, Math.max(26, dist * 0.16)) / dist;
+    const bend = deal ? 0 : Math.min(80, Math.max(26, dist * 0.16)) / dist;
+    // 发出去的牌边滑边转半圈多一点
+    const spin = deal ? to.r - 200 : from.r;
     // 整条路径只用一条缓动曲线，中途不减速
     const frames = Array.from({ length: 21 }, (_, i) => {
       const p = i / 20;
@@ -187,13 +234,18 @@ function FlightCard({ flight, onLand }: { flight: Flight; onLand: (f: Flight) =>
       const x = from.x + dx * p - dy * bend * arc;
       const y = from.y + dy * p + dx * bend * arc;
       const scale = ((from.w + (to.w - from.w) * p) / width) * (1 + 0.08 * arc);
-      return { transform: `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${scale})` };
+      const r = spin + (to.r - spin) * p;
+      return {
+        visibility: 'visible',
+        transform: `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${r}deg) scale(${scale})`,
+      };
     });
     const fly = path.current!.animate(frames, {
-      duration: FLIGHT_MS,
+      duration: ms,
       delay,
-      easing: 'cubic-bezier(0.45, 0.05, 0.2, 1)',
-      fill: 'both',
+      easing: deal ? 'cubic-bezier(0.2, 0.7, 0.3, 1)' : 'cubic-bezier(0.45, 0.05, 0.2, 1)',
+      // 发牌时没轮到的牌先不露面，看着就还在牌堆里
+      fill: deal ? 'forwards' : 'both',
     });
     fly.onfinish = () => onLand(flight);
 
@@ -204,8 +256,8 @@ function FlightCard({ flight, onLand }: { flight: Flight; onLand: (f: Flight) =>
           transform: `perspective(600px) rotateY(${deg}deg)`,
         })),
         {
-          duration: FLIGHT_MS * 0.5,
-          delay: delay + FLIGHT_MS * (turn === 'up' ? 0.2 : 0.05),
+          duration: ms * 0.5,
+          delay: delay + ms * (turn === 'up' ? (deal ? 0.45 : 0.2) : 0.05),
           easing: 'ease-in-out',
           fill: 'both',
         },
@@ -218,7 +270,7 @@ function FlightCard({ flight, onLand }: { flight: Flight; onLand: (f: Flight) =>
   }, []);
 
   return (
-    <div ref={path} className="flight" style={{ '--cw': `${width}px` } as CSSProperties}>
+    <div ref={path} className={deal ? 'flight flight-deal' : 'flight'} style={{ '--cw': `${width}px` } as CSSProperties}>
       <div ref={body} className="two-sided">
         <CardView hidden />
         {front && <CardView card={front} />}

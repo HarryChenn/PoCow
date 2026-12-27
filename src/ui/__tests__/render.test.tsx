@@ -6,6 +6,9 @@ import { HomeScreen } from '../HomeScreen';
 import { RulesPanel } from '../RulesPanel';
 import { GameTable } from '../GameTable';
 import { ExitDialog } from '../ExitDialog';
+import { CardView } from '../CardView';
+import { Lobby } from '../Lobby';
+import { ResultPanel } from '../ResultPanel';
 import {
   createGame,
   doArrange,
@@ -53,6 +56,8 @@ function toShowdown(): GameState {
   expect(g.phase).toBe('showdown');
   return g;
 }
+
+const count = (out: string, needle: string) => out.split(needle).length - 1;
 
 describe('整屏渲染双语快照', () => {
   const table = (g: GameState) =>
@@ -132,9 +137,63 @@ describe('整屏渲染双语快照', () => {
     expect(out).not.toMatch(/(table|log|eval|detail|showdown)\.[a-zA-Z]/);
   });
 
-  const count = (out: string, needle: string) => out.split(needle).length - 1;
+  it('摊牌：对手的牌在座位上翻开，揭晓之前不给看明细、分数不动', () => {
+    setLang('en');
+    const out = table(toShowdown());
+    // 两家各 5 张，正反两面
+    expect(count(out, 'flip-inner')).toBe(10);
+    expect(out).toMatch(/<button class="pill light" disabled=""[^>]*>Breakdown/);
+    expect(out).toMatch(/data-chips="1".*?<b>0<\/b>/);
+  });
 
-  it('收到换牌请求：在手牌下方应答，不弹窗遮挡手牌；结束换牌后仍可应答', () => {
+  it('本局明细：每家的拆法、算法和累计分，双语无残留', () => {
+    const g = toShowdown();
+    for (const [lang, title] of [['en', 'Breakdown'], ['zh', '本局明细']]) {
+      setLang(lang);
+      const out = html(<ResultPanel state={g} myId={0} onClose={noop} />);
+      expect(out).toContain(title);
+      expect(count(out, '<li')).toBe(3);
+      expect(count(out, 'class="won"')).toBe(g.result!.winners.length);
+      expect(out).not.toMatch(/(eval|detail|showdown|rules)\.[a-zA-Z]/);
+      if (lang === 'en') expect(out).not.toMatch(/[一-鿿]/);
+    }
+  });
+
+  it('牌面：数字牌几点就几颗点子，对角各一个牌角；王没有花色', () => {
+    const art = (rank: number, suit: 'S' | null) =>
+      html(<CardView card={{ id: 'x', rank, suit }} />);
+    for (let n = 2; n <= 10; n++) {
+      const out = art(n, 'S');
+      expect(count(out.split('card-art')[1].split('</svg>')[0], '<path')).toBe(n);
+      expect(count(out, 'class="card-rank"')).toBe(2);
+    }
+    expect(art(14, null)).toContain('aria-label="Joker"');
+    expect(art(14, null)).not.toContain('card-suit');
+  });
+
+  it('大厅：房间码发成五张牌，读屏读到的是整串', () => {
+    setLang('en');
+    const out = html(
+      <Lobby
+        lobby={{
+          code: 'K7QX2',
+          players: [{ name: 'Ann', kind: 'host', connected: true }],
+          maxPlayers: 8,
+          canStart: false,
+        }}
+        isHost
+        leaveLabel="Leave"
+        onLeave={noop}
+        onStart={noop}
+        onAddAi={noop}
+        onRemove={noop}
+      />,
+    );
+    expect(out).toContain('aria-label="K7QX2"');
+    expect(count(out, 'class="card-letter"')).toBe(5);
+  });
+
+  it('收到换牌请求：在手牌上方应答，不弹窗遮挡手牌；结束换牌后仍可应答', () => {
     setLang('en');
     const start = createGame(['Ann', 'Bob', 'Cid'], [0]);
     for (const g of [doRequest(start, 1, 0), doRequest(doPass(start, 0), 1, 0)]) {

@@ -11,7 +11,7 @@ import {
   isBusy,
   startRound,
 } from '../engine/game';
-import { winnerAt } from './ShowdownPanel';
+import { dealTime, winnerAt } from './timing';
 import { aiArrange, aiChooseAction, aiPickFromOpponent, aiRespond, BotMemory } from '../engine/ai';
 
 const AI_DELAY = 550;
@@ -131,6 +131,9 @@ export function useAiDriver(
     if (idleAis.length === 0) return;
     const ids = idleAis.map((p) => p.id);
     const first = Math.floor(Math.random() * ids.length);
+    // 新一局等牌发完再动
+    const opening = state.log[state.log.length - 1]?.kind === 'round';
+    const wait = opening ? dealTime(state.players.length) : 0;
     const t = setTimeout(() => {
       apply((g) => {
         if (g.phase !== 'exchange') return g;
@@ -145,7 +148,7 @@ export function useAiDriver(
         }
         return g; // 都在等：下次状态变化再说
       });
-    }, pause(state, AI_DELAY));
+    }, wait + pause(state, AI_DELAY));
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
