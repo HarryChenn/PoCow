@@ -8,9 +8,10 @@ import {
   deckSize,
   GameStateLike,
   isBusy,
+  MAX_PAIR_SWAPS,
   sessionOf,
 } from '../engine/game';
-import { evaluateChosen, evaluateHand, HandEval } from '../engine/scoring';
+import { evaluateChosen, evaluateHand, HandEval, isNiuBottom } from '../engine/scoring';
 import { PlayerAction } from '../net/protocol';
 import { CardView } from './CardView';
 import { ResultPanel } from './ResultPanel';
@@ -18,7 +19,6 @@ import { RulesPanel } from './RulesPanel';
 import { ExitDialog } from './ExitDialog';
 import { DISCARD, slotKey, useSwapMotion } from './useSwapMotion';
 import { useTableSound } from './useTableSound';
-import { useChatter } from './useChatter';
 import { setSound, soundOn, tap } from './sound';
 import { cardAt, labelAt, winnerAt } from './timing';
 import { IconBtn, useTopColor } from './bits';
@@ -94,7 +94,6 @@ export function GameTable({
     pickFrom?.id ?? null,
   );
   useTableSound(state, myId);
-  const said = useChatter(state, myId);
   useTopColor('#e9e4da');
 
   const seats = state.players.length;
@@ -123,52 +122,11 @@ export function GameTable({
   const isPicked = (cardId: string) =>
     state.sessions.some((x) => x.fromPick === cardId || x.toPick === cardId);
 
-  /** 座位是否在等待其决定 */
-  const isDeciding = (pid: number): boolean => {
-    if (state.phase === 'arrange') return !state.players[pid].arrangedDone;
-    if (state.phase !== 'exchange') return false;
-    const ses = sessionOf(state, pid);
-    if (!ses) return false;
-    if (ses.stage === 'pending') return ses.to === pid;
-    return (pid === ses.from ? ses.fromPick : ses.toPick) === null;
-  };
-
-  /** 牌友说的话：正在问人换牌 > 刚说的一句 > 还在想（三个点） */
-  const bubble = (pid: number): ReactNode => {
-    if (result || dealing) return null;
-    const ses = sessionOf(state, pid);
-    const line = said[pid];
-    if (ses?.stage === 'pending' && ses.from === pid) {
-      return ses.to === myId ? (
-        <span className="say say-you">{t('say.askYou')}</span>
-      ) : (
-        <span className="say">{t('say.ask')}</span>
-      );
-    }
-    if (line) {
-      return (
-        <span key={line} className="say">
-          {t(line)}
-        </span>
-      );
-    }
-    return (
-      isDeciding(pid) && (
-        <span className="say think-dots">
-          <i />
-          <i />
-          <i />
-        </span>
-      )
-    );
-  };
-
   /** 桌上还有别的真人时才需要区分谁是 AI */
   const markAi = opponents.some((p) => p.isHuman || p.away);
 
-  /** 对手的牌下面只有一个位置：能换就是按钮，不能换就写为什么 */
+  /** 对手的牌下面：能换就是「换牌」，这局换不成了就写「不换了」，别的不写 */
   const seatStatus = (p: (typeof opponents)[number]): ReactNode => {
-    if (state.phase === 'arrange') return p.arrangedDone && t('table.arrangedChip');
     if (state.phase !== 'exchange' || isBusy(state, p.id)) return null;
     if (iAmFree && !discarding && targets.includes(p.id)) {
       return (
@@ -177,38 +135,60 @@ export function GameTable({
           aria-label={t('table.swapWith', { name: p.name })}
           onClick={() => onAction({ k: 'request', to: p.id })}
         >
-          {t((me.swapsWith[p.id] ?? 0) > 0 ? 'table.swapAgain' : 'table.swapBtn')}
+          {t('table.swapBtn')}
         </button>
       );
     }
-    if (p.passed) return t('table.passedChip');
-    if (me.refusedMe.includes(p.id)) return t('table.declined');
-    return (me.swapsWith[p.id] ?? 0) >= 2 && t('table.swappedOut');
+    const over =
+      p.passed || me.refusedMe.includes(p.id) || (me.swapsWith[p.id] ?? 0) >= MAX_PAIR_SWAPS;
+    return over && t('table.passedChip');
+  };
+
+  /** 刚才我问的那位没答应；这之后我又做了别的事就不提了 */
+  const refusedBy = (): string | null => {
+    for (let i = state.log.length - 1; i >= 0; i--) {
+      const e = state.log[i];
+      if (e.kind === 'round') return null;
+      if (e.seat !== myId && e.seat2 !== myId) continue;
+      return e.kind === 'refuse' && e.seat2 === myId ? state.players[e.seat!].name : null;
+    }
+    return null;
   };
 
   const bottom = me.hand.filter((c) => bottomSel.includes(c.id));
 
-  /** 手牌上方的读数：这手牌叫什么、赢了值几分。怎么算的看规则和明细 */
-  const describe = (ev: HandEval) => {
-    const score = scoreText(t, ev.detail.payout);
-    return (
-      <>
-        <b>{labelText(t, ev.label)}</b> {result ? score : t('table.worth', { score })}
-      </>
-    );
-  };
-  const readout = (): ReactNode => {
-    if (result) return describe(result.evals[myId]);
-    if (state.phase === 'exchange' || hopeless) return describe(best);
+  /** 手牌上方的读数：这手牌叫什么。值几分、怎么算的看规则和明细 */
+  const readout = (): HandEval | null => {
+    if (result) return result.evals[myId];
+    if (state.phase === 'exchange' || hopeless) return best;
     const chosen = me.arrangedDone ? me.chosenBottom : bottomSel;
-    return (
-      (me.arrangedDone || chosen?.length === 3) && describe(evaluateChosen(me.hand, chosen))
-    );
+    return me.arrangedDone || chosen?.length === 3 ? evaluateChosen(me.hand, chosen) : null;
   };
+  const mine = readout();
   /** 排成几列：手机上一行最多四家，再多就分两行 */
   const perRow = opponents.length > 4 ? Math.ceil(opponents.length / 2) : opponents.length;
 
-  /** 手牌上方：一句话 + 对应按钮，任一时刻只有一组。wait 是「等别人」，写得淡一点 */
+  /** 摊牌：先写「摊牌」，全部亮完才报赢家 */
+  const verdict = () => {
+    const { winners, payout } = result!;
+    const iWin = winners.length === 1 && winners[0] === myId;
+    const names = winners.map((w) => state.players[w].name).join(t('join.names'));
+    return (
+      <span className="verdict">
+        <span className="until" style={after(winnerAt(seats))} aria-hidden="true">
+          {t('table.phase.showdown')}
+        </span>
+        <span className="fade-in" style={after(winnerAt(seats))}>
+          {iWin
+            ? t('showdown.youWin')
+            : t(winners.length > 1 ? 'showdown.split' : 'showdown.wins', { names })}{' '}
+          <small>{t('showdown.pays', { score: scoreText(t, payout) })}</small>
+        </span>
+      </span>
+    );
+  };
+
+  /** 桌上唯一说话的地方：一句话 + 对应按钮，一次只说一件事。wait 是「等别人」，写得淡一点 */
   const dock = (): { prompt?: ReactNode; wait?: ReactNode; actions?: ReactNode } => {
     if (away) {
       return {
@@ -253,7 +233,8 @@ export function GameTable({
           t('table.arrangeNone')
         ) : ready ? (
           <>
-            {sumText(bottom)} <small>{niuText(t, bottom)}</small>
+            {sumText(bottom)}{' '}
+            <small>{isNiuBottom(bottom) ? niuText(t, bottom) : t('table.miss')}</small>
           </>
         ) : (
           t('table.arrangeHint')
@@ -280,14 +261,16 @@ export function GameTable({
     }
     if (result) {
       return {
-        wait: !canNextRound && t('showdown.waitHost'),
+        prompt: verdict(),
         actions: (
           <>
-            {canNextRound && (
+            {canNextRound ? (
               <button className="pill" onClick={() => onAction({ k: 'nextRound' })}>
                 <Play />
                 {t('showdown.next')}
               </button>
+            ) : (
+              <span>{t('showdown.waitHost')}</span>
             )}
             <button
               className="pill light"
@@ -321,8 +304,13 @@ export function GameTable({
     }
     // 能换的地方都挂着「换牌」，这里只管问一句
     const canSwap = targets.length > 0 || deckOpen;
+    const refuser = targets.length > 0 && refusedBy();
     return {
-      prompt: canSwap && t(me.hasActed ? 'table.hintAgain' : 'table.hint'),
+      prompt:
+        canSwap &&
+        (refuser
+          ? t('table.refused', { name: refuser })
+          : t(me.hasActed ? 'table.hintAgain' : 'table.hint')),
       wait: !canSwap && t('table.hintBusy'),
       actions: (
         <button className="pill" onClick={() => onAction({ k: 'pass' })}>
@@ -357,15 +345,12 @@ export function GameTable({
         // 座位沿桌边排成一道弧：中间的靠上，两边的靠下、往里歪
         const middle = (opponents.length - 1) / 2;
         const across = middle ? (i - middle) / middle : 0;
-        // 手机上分行坐：这一行里靠哪边，气泡就往另一边让，不出屏幕
-        const inRow = Math.min(perRow, opponents.length - Math.floor(i / perRow) * perRow);
-        const side = inRow > 1 ? ((i % perRow) / (inRow - 1)) * 2 - 1 : 0;
         return (
           <div
             key={p.id}
             data-seat-id={p.id}
             className={cls.join(' ')}
-            style={{ '--x': across, '--side': side } as CSSProperties}
+            style={{ '--x': across } as CSSProperties}
           >
             <div className="seat-head">
               <strong title={p.name}>{p.name}</strong>
@@ -402,12 +387,10 @@ export function GameTable({
                   markAi && !p.isHuman && <span className="tag">AI</span>
                 ))}
             </div>
-            <div className="say-spot">{bubble(p.id)}</div>
             <div className="seat-status">
               {ev ? (
                 <span className="seat-eval fade-in" style={after(labelAt(rowOf(p.id)))}>
-                  <strong>{labelText(t, ev.label)}</strong>
-                  <span>{scoreText(t, ev.detail.payout)}</span>
+                  {labelText(t, ev.label)}
                 </span>
               ) : (
                 !dealing && seatStatus(p)
@@ -418,31 +401,6 @@ export function GameTable({
       })}
     </div>
   );
-
-  /** 摊牌时桌面中央：先写「摊牌」，全部亮完才报赢家 */
-  const verdict = () => {
-    const { winners, evals, payout } = result!;
-    const iWin = winners.length === 1 && winners[0] === myId;
-    const names = winners.map((w) => state.players[w].name).join(t('join.names'));
-    return (
-      <div className="verdict">
-        <h1 className="title">
-          <span className="until" style={after(winnerAt(seats))} aria-hidden="true">
-            {t('table.phase.showdown')}
-          </span>
-          <span className="fade-in" style={after(winnerAt(seats))}>
-            {iWin
-              ? t('showdown.youWin')
-              : t(winners.length > 1 ? 'showdown.split' : 'showdown.wins', { names })}
-          </span>
-        </h1>
-        <p className="fade-in" style={after(winnerAt(seats))}>
-          <b>{labelText(t, evals[winners[0]].label)}</b>{' '}
-          {t('showdown.pays', { score: scoreText(t, payout) })}
-        </p>
-      </div>
-    );
-  };
 
   const deckLeft = deckSize(state);
   const layers = Math.min(6, Math.ceil(deckLeft / 6));
@@ -478,9 +436,7 @@ export function GameTable({
 
   const stage = (
     <div className="stage">
-      {result ? (
-        verdict()
-      ) : pickFrom ? (
+      {pickFrom ? (
         <div className="stage-cards">
           {pickFrom.hand.map((c, i) => (
             <CardView
@@ -508,20 +464,22 @@ export function GameTable({
       className={settled && result!.winners.includes(myId) ? 'hand-area winner' : 'hand-area'}
       data-seat-id={myId}
     >
-      {/* 没话说的时候也占着位置，不推动布局 */}
-      <div className={pendingToMe ? 'dock dock-ask' : 'dock'}>
+      {/* 没话说的时候也占着位置，不推动布局；有人来问你时跳一下 */}
+      <div
+        key={pendingToMe ? 'ask' : 'dock'}
+        className={`dock${pendingToMe ? ' dock-ask' : ''}${prompt || wait ? '' : ' dock-off'}`}
+      >
         <div className={wait ? 'prompt prompt-wait' : 'prompt'} aria-live="polite">
           {prompt || wait}
         </div>
-        <div className="row">{actions}</div>
+        {actions && <div className="row">{actions}</div>}
       </div>
       <div className="hand-info">
-        <span className="hand-me">
-          <strong>{me.name}</strong>
-          <Score seat={myId} n={scoreOf(myId)} delta={deltaOf(myId)} withUnit />
-        </span>
+        <Score seat={myId} n={scoreOf(myId)} delta={deltaOf(myId)} withUnit />
         {/* 新牌落地翻开之后才报牌型，不提前剧透 */}
-        <span className={seatInAir(myId) ? 'readout readout-hold' : 'readout'}>{readout()}</span>
+        <strong className={seatInAir(myId) ? 'readout readout-hold' : 'readout'}>
+          {mine && labelText(t, mine.label)}
+        </strong>
       </div>
       {/* 握在手里的一把牌 */}
       <div className={result ? 'hand-cards shown' : 'hand-cards'}>

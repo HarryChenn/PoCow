@@ -200,7 +200,6 @@ describe('整屏渲染双语快照', () => {
     for (const g of [doRequest(start, 1, 0), doRequest(doPass(start, 0), 1, 0)]) {
       const out = table(g);
       expect(out).toContain('Bob wants to swap');
-      expect(out).toContain('Swap with me?');
       expect(out).toContain('No Thanks');
       expect(out).not.toContain('dialog');
       expect(out).not.toContain('I’m Done');
@@ -224,6 +223,18 @@ describe('整屏渲染双语快照', () => {
     expect(count(out, 'class="swap seat-swap"')).toBe(2);
     expect(count(out, 'class="swap"')).toBe(1);
     expect(out).toContain('aria-label="Swap with the deck, 39 left"');
+  });
+
+  it('桌上只有中间那块说话：对手座位上只有「换牌」或「不换了」', () => {
+    setLang('en');
+    // 我问 Bob，Bob 不换：中间告诉我，Bob 座位上改成不换了
+    const g = doRespond(doRequest(createGame(['Ann', 'Bob', 'Cid'], [0]), 0, 1), 1, false);
+    const out = table(g);
+    expect(out).toContain('Bob said no. Ask someone else?');
+    expect(count(out, 'class="swap seat-swap"')).toBe(1);
+    expect(out).toMatch(/<div class="seat-status">Done<\/div>/);
+    // 之后我又做了别的事，就不再提
+    expect(table(doPass(g, 0))).not.toContain('said no');
   });
 
   it('凑牛：自己挑，也可以点「帮我挑」；没挑满 3 张不能亮牌', () => {
