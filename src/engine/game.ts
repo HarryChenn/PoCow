@@ -169,6 +169,9 @@ export function canDeckSwap(s: GameStateLike, pid: number): boolean {
   return !p.passed && !p.hasActed && deckSize(s) > 0 && !isBusy(s, pid);
 }
 
+/** 同一对玩家之间每局最多互换几次 */
+export const MAX_PAIR_SWAPS = 2;
+
 /** 永久性可交换对象（不含「对方正忙」这种临时状态） */
 export function eligibleTargets(s: GameStateLike, pid: number): number[] {
   const p = s.players[pid];
@@ -178,7 +181,7 @@ export function eligibleTargets(s: GameStateLike, pid: number): number[] {
       (o) =>
         o.id !== pid &&
         !o.usedDeckSwap &&
-        (p.swapsWith[o.id] ?? 0) < 2 &&
+        (p.swapsWith[o.id] ?? 0) < MAX_PAIR_SWAPS &&
         !p.refusedMe.includes(o.id),
     )
     .map((o) => o.id);
