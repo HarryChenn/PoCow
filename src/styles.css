@@ -1298,7 +1298,7 @@ b {
   gap: 0.45rem;
   min-height: 44px;
   padding-top: 4px;
-  translate: 0 calc(var(--x) * var(--x) * var(--cw) * 0.12);
+  translate: 0 calc(var(--x) * var(--x) * var(--cw) * 0.2);
   color: var(--soft);
   font-size: 0.85rem;
   line-height: 1.25;
