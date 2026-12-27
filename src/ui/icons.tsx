@@ -1,53 +1,4 @@
-import { ReactNode } from 'react';
-
-/** 线条图标：跟随文字颜色，尺寸由 .icon 决定；含义由旁边的文字或 aria-label 表达 */
-function Icon({ children }: { children: ReactNode }) {
-  return (
-    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
-      {children}
-    </svg>
-  );
-}
-
-/** 暂时离桌：一杯咖啡 */
-export const CupIcon = () => (
-  <Icon>
-    <path d="M4 10h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 11h1.5a2.75 2.75 0 0 1 0 5.5H17M8.5 3.5v3M12.5 3.5v3" />
-  </Icon>
-);
-
-export const BookIcon = () => (
-  <Icon>
-    <path d="M12 6.5C10 5 7 4.5 3.5 4.5v14C7 18.5 10 19 12 20.5c2-1.5 5-2 8.5-2v-14C17 4.5 14 5 12 6.5zM12 6.5v14" />
-  </Icon>
-);
-
-export const GlobeIcon = () => (
-  <Icon>
-    <circle cx="12" cy="12" r="8.5" />
-    <path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17" />
-  </Icon>
-);
-
-export const SwapIcon = () => (
-  <Icon>
-    <path d="M4 8.5h15M15 4.5l4 4-4 4M20 15.5H5M9 11.5l-4 4 4 4" />
-  </Icon>
-);
-
-export const LeaveIcon = () => (
-  <Icon>
-    <path d="M10 4.5H5.5v15H10M10.5 12H20M16 8l4 4-4 4" />
-  </Icon>
-);
-
-export const CloseIcon = () => (
-  <Icon>
-    <path d="M6 6l12 12M18 6L6 18" />
-  </Icon>
-);
-
-/** 牛头：Joker 的图案，也是 logo 的图案 */
+/** 牛头：王的图案，也是标志的图案。底色由 --cow-bg 决定（眼睛、口鼻、额头那几块） */
 export function CowHead() {
   return (
     <>
@@ -68,5 +19,31 @@ export function CowHead() {
         <ellipse cx="23" cy="29" rx="1.2" ry="1.7" />
       </g>
     </>
+  );
+}
+
+/**
+ * 标志：一枚黑筹码，中间是牛头。和 Vinyl_Player_Simulator 的黑胶圆标是一对：
+ * 同样 32 格的画布、同样大的黑圆，唱片的纹路换成筹码边上的八个白格。
+ */
+export function Mark() {
+  return (
+    <svg className="mark" viewBox="0 0 32 32" aria-hidden="true">
+      <circle cx="16" cy="16" r="15" fill="#111" />
+      {/* 周长 2π × 13.6 ≈ 85.45，分成 8 份 */}
+      <circle
+        className="mark-spots"
+        cx="16"
+        cy="16"
+        r="13.6"
+        fill="none"
+        stroke="#fff"
+        strokeWidth="1.7"
+        strokeDasharray="3.2 7.481"
+      />
+      <g transform="translate(6.8 6.6) scale(.46)">
+        <CowHead />
+      </g>
+    </svg>
   );
 }

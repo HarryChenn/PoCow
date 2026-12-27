@@ -11,8 +11,11 @@ export function makeRoomCode(): string {
   return code;
 }
 
+/** 整理输入：去掉空格标点、转大写。粘贴一整句「房间码：ABCDE」时，只取里面那 5 位 */
 export function normalizeCode(input: string): string {
-  return input.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const words = input.toUpperCase().match(/[A-Z0-9]+/g) ?? [];
+  const whole = words.filter((w) => w.length === CODE_LENGTH).pop();
+  return whole ?? words.join('').slice(0, CODE_LENGTH);
 }
 
 /** 房主的 PeerJS id（全局唯一命名空间） */

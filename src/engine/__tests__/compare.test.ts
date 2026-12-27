@@ -35,6 +35,21 @@ describe('德州扑克平局判定 compareTexas', () => {
     expect(compareTexas(sixHigh, wheel)).toBeGreaterThan(0);
   });
 
+  it('王只接在 K 后面：10-J-Q-K-王 是最大的顺子，J-Q-K-A-王 不是顺子', () => {
+    const top = [c(10, 'S'), c(11, 'H'), c(12, 'D'), c(13, 'C'), joker()];
+    const nine = [c(5, 'S'), c(6, 'H'), c(7, 'D'), c(8, 'C'), c(9, 'S')];
+    const king = [c(9, 'S'), c(10, 'H'), c(11, 'D'), c(12, 'C'), c(13, 'S')];
+    expect(texasValue(top)[0]).toBe(4);
+    expect(compareTexas(top, nine)).toBeGreaterThan(0);
+    expect(compareTexas(top, king)).toBeGreaterThan(0);
+    // 两手都是五张顺子（牌力相同），靠平局规则分出大小
+    expect(evaluateHand(top).power).toBe(evaluateHand(nine).power);
+    expect(compareHands(hand(top), hand(nine))).toBeGreaterThan(0);
+
+    const gap = [c(1, 'S'), c(11, 'H'), c(12, 'D'), c(13, 'C'), joker()];
+    expect(texasValue(gap)[0]).toBe(0);
+  });
+
   it('完全相同点数（不同花色）为平局', () => {
     const a = [c(2, 'S'), c(5, 'H'), c(7, 'D'), c(9, 'C'), c(13, 'S')];
     const b = [c(2, 'H'), c(5, 'S'), c(7, 'C'), c(9, 'D'), c(13, 'H')];

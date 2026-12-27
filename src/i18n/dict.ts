@@ -3,16 +3,12 @@
  * 插值用 {name} 占位；`**粗体**` 由 <Rich> 渲染。
  */
 export const en = {
-  'lang.zh': '中文',
-  'lang.en': 'English',
-  'lang.switch': 'Language',
-
   // 首页
-  // 英文名就是 PoCow，标题下方不再有第二个名字；中文用「德 牛」。空串 = 不渲染
+  // 英文名就是 PoCow，标题旁边不再有第二个名字；中文用「德牛」。空串 = 不渲染
   'home.subtitle': '',
+  'home.lead': 'Five cards. Three make a niu, two decide who wins.',
   'home.nickname': 'Name',
   'home.playerDefault': 'Player',
-  'home.soloSection': 'Solo Practice',
   'home.aiOpponents': 'AI Opponents',
   'home.startSolo': 'Start Solo',
   'home.onlineSection': 'Play with Friends',
@@ -26,7 +22,6 @@ export const en = {
   'home.joining': 'Joining room…',
 
   // 大厅
-  'lobby.title': 'Room',
   'lobby.copied': 'Copied',
   'lobby.copyCode': 'Copy',
   'lobby.shareHint': 'Friends enter this code on the home screen to join.',
@@ -42,7 +37,7 @@ export const en = {
   'lobby.needPlayers': 'At least 3 players needed (AI can fill the seats).',
 
   // 牌桌
-  'table.brandSub': '',
+  'card.back': 'Face-down card {n}',
   'table.round': 'Round {n}',
   'table.rules': 'Rules',
   'table.stepAway': 'Step Away',
@@ -93,8 +88,11 @@ export const en = {
   'exit.stay': 'Keep Playing',
 
   // 摊牌
-  'showdown.title': 'Round {n} · Showdown',
+  'showdown.youWin': 'You win',
+  'showdown.wins': '{names} wins',
+  'showdown.split': '{names} tie',
   'showdown.you': 'You',
+  'showdown.total': 'Total {n}',
   'showdown.next': 'Next Round',
   'showdown.waitHost': 'Waiting for the host to start the next round…',
   'showdown.backHome': 'Back to Home',
@@ -158,6 +156,7 @@ export const en = {
 
   // 规则弹窗
   'rules.title': 'PoCow · Rules',
+  'rules.heading': 'Rules',
   'rules.tab.win': 'Winning',
   'rules.tab.hands': 'Hands',
   'rules.tab.swap': 'Swapping',
@@ -170,9 +169,9 @@ export const en = {
   'rules.bottom': 'Bottom',
   'rules.kicker': 'Kicker',
   'rules.try.pick': 'Tap {n} more',
-  'niu.yes': '✓ It’s a niu',
-  'niu.trips': '✓ Three of a kind is always a niu',
-  'niu.miss': '✗ Not 10, 20 or 30, so no niu',
+  'niu.yes': 'It’s a niu',
+  'niu.trips': 'Three of a kind is always a niu',
+  'niu.miss': 'Not 10, 20 or 30, so no niu',
   'rules.try.noPower': 'No niu, so power 0',
   'rules.try.pair': 'A pair → power {n}',
   'rules.try.unit': 'Last digit {unit} → power {n}',
@@ -232,14 +231,10 @@ export const en = {
 export type Key = keyof typeof en;
 
 export const zh: Record<Key, string> = {
-  'lang.zh': '中文',
-  'lang.en': 'English',
-  'lang.switch': '语言',
-
-  'home.subtitle': '德 牛',
+  'home.subtitle': '德牛',
+  'home.lead': '一手五张，三张凑牛，两张比大小。',
   'home.nickname': '昵称',
   'home.playerDefault': '玩家',
-  'home.soloSection': '单机练习',
   'home.aiOpponents': 'AI 对手',
   'home.startSolo': '单机开局',
   'home.onlineSection': '和朋友联机',
@@ -252,7 +247,6 @@ export const zh: Record<Key, string> = {
   'home.creating': '正在创建房间…',
   'home.joining': '正在加入房间…',
 
-  'lobby.title': '房间',
   'lobby.copied': '已复制',
   'lobby.copyCode': '复制',
   'lobby.shareHint': '朋友在首页输入房间码即可加入',
@@ -267,7 +261,7 @@ export const zh: Record<Key, string> = {
   'lobby.waitHost': '等待房主开始游戏…',
   'lobby.needPlayers': '至少需要 3 名玩家（可用 AI 补位）',
 
-  'table.brandSub': '德牛',
+  'card.back': '第 {n} 张暗牌',
   'table.round': '第 {n} 局',
   'table.rules': '规则',
   'table.stepAway': '暂时离桌',
@@ -316,9 +310,11 @@ export const zh: Record<Key, string> = {
   'exit.client': '座位交给 AI 代打，之后可以从首页回到房间。',
   'exit.stay': '继续打牌',
 
-
-  'showdown.title': '第 {n} 局 · 摊牌',
+  'showdown.youWin': '你赢了',
+  'showdown.wins': '{names} 赢了',
+  'showdown.split': '{names} 平分',
   'showdown.you': '你',
+  'showdown.total': '累计 {n}',
   'showdown.next': '下一局',
   'showdown.waitHost': '等待房主开始下一局…',
   'showdown.backHome': '返回首页',
@@ -377,6 +373,7 @@ export const zh: Record<Key, string> = {
   'net.hostDisbanded': '房主解散了房间',
 
   'rules.title': 'PoCow 德牛 · 规则',
+  'rules.heading': '规则',
   'rules.tab.win': '怎么赢',
   'rules.tab.hands': '牌型大小',
   'rules.tab.swap': '怎么换牌',
@@ -389,9 +386,9 @@ export const zh: Record<Key, string> = {
   'rules.bottom': '底牌',
   'rules.kicker': '踢脚',
   'rules.try.pick': '再点 {n} 张',
-  'niu.yes': '✓ 成牛',
-  'niu.trips': '✓ 三张一样，直接成牛',
-  'niu.miss': '✗ 不是 10、20、30，没成牛',
+  'niu.yes': '成牛',
+  'niu.trips': '三张一样，直接成牛',
+  'niu.miss': '不是 10、20、30，没成牛',
   'rules.try.noPower': '没成牛，牌力 0',
   'rules.try.pair': '对子 → 牌力 {n}',
   'rules.try.unit': '个位是 {unit} → 牌力 {n}',

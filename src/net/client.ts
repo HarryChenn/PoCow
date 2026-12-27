@@ -1,5 +1,6 @@
 import Peer, { DataConnection } from 'peerjs';
 import { normalizeCode, peerIdForCode } from './code';
+import { load, save } from '../storage';
 import { ClientMsg, GameView, HostMsg, LobbyView, NetMsgKey, PlayerAction } from './protocol';
 
 export interface ClientEvents {
@@ -23,21 +24,16 @@ export interface RejoinTicket {
 
 export function loadRejoin(): RejoinTicket | null {
   try {
-    const t = JSON.parse(localStorage.getItem(REJOIN_KEY) ?? 'null') as RejoinTicket | null;
+    const t = JSON.parse(load(REJOIN_KEY) ?? 'null') as RejoinTicket | null;
     if (t && Date.now() - t.at < REJOIN_TTL_MS) return t;
   } catch {
-    // 存储不可用或内容损坏：当作没有
+    // 内容损坏：当作没有
   }
   return null;
 }
 
 function saveRejoin(t: RejoinTicket | null) {
-  try {
-    if (t) localStorage.setItem(REJOIN_KEY, JSON.stringify(t));
-    else localStorage.removeItem(REJOIN_KEY);
-  } catch {
-    // 存不了就只是不能断线重连，不影响本局
-  }
+  save(REJOIN_KEY, t && JSON.stringify(t));
 }
 
 /** 这些原因说明座位已经不存在了，凭证作废 */
@@ -62,7 +58,8 @@ export class ClientSession {
     const roomCode = normalizeCode(code);
     const ticket = loadRejoin();
     const token = ticket?.code === roomCode ? ticket.token : undefined;
-    this.peer.on('open', () => {
+    // 只连一次：信令断开重连也会再触发 open，不能重复报到
+    this.peer.once('open', () => {
       const conn = this.peer.connect(peerIdForCode(roomCode), { reliable: true });
       this.conn = conn;
       conn.on('open', () => conn.send({ t: 'hello', name, token } satisfies ClientMsg));
@@ -86,6 +83,8 @@ export class ClientSession {
       conn.on('error', () => this.fail('net.connError'));
     });
     this.peer.on('error', (err) => {
+      // 入座以后牌局走点对点连接，信令断了照样能打；真断线由 conn 的 close / error 报
+      if (this.welcomed) return;
       const type = (err as { type?: string }).type;
       this.fail(
         type === 'peer-unavailable' ? 'net.noRoom' : 'net.serviceFail',
