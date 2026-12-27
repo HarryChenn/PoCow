@@ -519,6 +519,7 @@ export function GameTable({
           myId={myId}
           canNextRound={canNextRound}
           onNextRound={() => onAction({ k: 'nextRound' })}
+          onBack={() => onAction({ k: 'back' })}
           exitLabel={exitLabel}
           onExit={onExit}
         />

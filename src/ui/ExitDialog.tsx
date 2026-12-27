@@ -1,4 +1,5 @@
 import { useI18n } from '../i18n';
+import { useEscape } from './useEscape';
 
 interface Props {
   /** 离开的后果：单机、房主、加入者各不相同 */
@@ -11,13 +12,11 @@ interface Props {
 /** 牌局中点 logo 回首页前的确认：误点一下不该丢掉整盘牌 */
 export function ExitDialog({ note, exitLabel, onExit, onClose }: Props) {
   const { t } = useI18n();
+  useEscape(onClose);
   return (
     <div
       className="overlay"
       onClick={onClose}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') onClose();
-      }}
     >
       <div
         className="dialog exit"

@@ -1,5 +1,6 @@
 import Peer, { DataConnection } from 'peerjs';
 import { normalizeCode, peerIdForCode } from './code';
+import { load, save } from '../storage';
 import { ClientMsg, GameView, HostMsg, LobbyView, NetMsgKey, PlayerAction } from './protocol';
 
 export interface ClientEvents {
@@ -23,21 +24,16 @@ export interface RejoinTicket {
 
 export function loadRejoin(): RejoinTicket | null {
   try {
-    const t = JSON.parse(localStorage.getItem(REJOIN_KEY) ?? 'null') as RejoinTicket | null;
+    const t = JSON.parse(load(REJOIN_KEY) ?? 'null') as RejoinTicket | null;
     if (t && Date.now() - t.at < REJOIN_TTL_MS) return t;
   } catch {
-    // 存储不可用或内容损坏：当作没有
+    // 内容损坏：当作没有
   }
   return null;
 }
 
 function saveRejoin(t: RejoinTicket | null) {
-  try {
-    if (t) localStorage.setItem(REJOIN_KEY, JSON.stringify(t));
-    else localStorage.removeItem(REJOIN_KEY);
-  } catch {
-    // 存不了就只是不能断线重连，不影响本局
-  }
+  save(REJOIN_KEY, t && JSON.stringify(t));
 }
 
 /** 这些原因说明座位已经不存在了，凭证作废 */

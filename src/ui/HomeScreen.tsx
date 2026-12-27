@@ -1,7 +1,8 @@
 import { CSSProperties, FormEvent, useState } from 'react';
 import { Card } from '../engine/cards';
-import { normalizeCode } from '../net/code';
+import { CODE_LENGTH, normalizeCode } from '../net/code';
 import { loadRejoin } from '../net/client';
+import { load, save } from '../storage';
 import { CardView } from './CardView';
 import { BookIcon } from './icons';
 import { Logo } from './Logo';
@@ -27,22 +28,23 @@ interface Props {
 
 export function HomeScreen({ onSolo, onCreate, onJoin, busy, error }: Props) {
   const { t } = useI18n();
-  const [name, setName] = useState(() => localStorage.getItem('pocow-name') ?? '');
+  const [name, setName] = useState(() => load('pocow-name') ?? '');
   const [aiCount, setAiCount] = useState(3);
-  /** 上次中途离开的房间：一键回到原座位 */
-  const [rejoin] = useState(() => loadRejoin());
+  /** 上次中途离开的房间：一键回到原座位。每次现查，房间没了就不再显示 */
+  const rejoin = loadRejoin();
   const [code, setCode] = useState('');
   const [showRules, setShowRules] = useState(false);
 
   const finalName = () => {
-    const n = name.trim().slice(0, 12) || t('home.playerDefault');
-    localStorage.setItem('pocow-name', n);
-    return n;
+    // 没填就用当前语言的「玩家」，但不存：否则下次昵称框里会冒出一个没填过的名字
+    const n = name.trim().slice(0, 12);
+    save('pocow-name', n || null);
+    return n || t('home.playerDefault');
   };
 
   const submitCode = (e: FormEvent) => {
     e.preventDefault();
-    if (!busy && code.length === 5) onJoin(finalName(), code);
+    if (!busy && code.length === CODE_LENGTH) onJoin(finalName(), code);
   };
 
   return (
@@ -114,12 +116,19 @@ export function HomeScreen({ onSolo, onCreate, onJoin, busy, error }: Props) {
                 id="room-code"
                 className="text-input code-input"
                 value={code}
-                maxLength={5}
                 autoComplete="off"
                 autoCapitalize="characters"
-                onChange={(e) => setCode(normalizeCode(e.target.value))}
+                // 输入法选字途中不能改写内容，否则打 abcde 会变成 AABABC…；等选完再整理
+                onChange={(e) =>
+                  setCode(
+                    (e.nativeEvent as InputEvent).isComposing
+                      ? e.target.value
+                      : normalizeCode(e.target.value),
+                  )
+                }
+                onCompositionEnd={(e) => setCode(normalizeCode(e.currentTarget.value))}
               />
-              <button className="btn" disabled={!!busy || code.length !== 5}>
+              <button className="btn" disabled={!!busy || code.length !== CODE_LENGTH}>
                 {t('home.joinRoom')}
               </button>
             </div>

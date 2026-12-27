@@ -1,5 +1,6 @@
 import { createContext, Fragment, ReactNode, useContext, useEffect, useState } from 'react';
 import { GlobeIcon } from '../ui/icons';
+import { load, save } from '../storage';
 import { AI_NAMES, en, Key, zh } from './dict';
 
 export type Lang = 'en' | 'zh';
@@ -19,12 +20,8 @@ export function translate(lang: Lang, key: Key, params?: Params): string {
 
 /** 保存的偏好 > 浏览器为中文 > 英文 */
 export function detectLang(): Lang {
-  try {
-    const saved = localStorage.getItem(STORE_KEY);
-    if (saved === 'en' || saved === 'zh') return saved;
-  } catch {
-    /* localStorage 不可用时按浏览器语言 */
-  }
+  const saved = load(STORE_KEY);
+  if (saved === 'en' || saved === 'zh') return saved;
   return typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('zh')
     ? 'zh'
     : 'en';
@@ -48,11 +45,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   const setLang = (l: Lang) => {
     setLangState(l);
-    try {
-      localStorage.setItem(STORE_KEY, l);
-    } catch {
-      /* 无痕模式等：本次会话生效即可 */
-    }
+    save(STORE_KEY, l);
   };
 
   const t = (key: Key, params?: Params) => translate(lang, key, params);
