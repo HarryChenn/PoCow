@@ -1,9 +1,10 @@
 import { CSSProperties } from 'react';
+import { Play } from 'lucide-react';
 import { Card } from '../engine/cards';
 import { GameStateLike } from '../engine/game';
 import { CardView } from './CardView';
 import { useI18n } from '../i18n';
-import { detailText, fmtNum, labelText, scoreText } from '../i18n/format';
+import { detailText, fmtNum, labelText } from '../i18n/format';
 
 interface Props {
   state: GameStateLike;
@@ -47,77 +48,93 @@ export function ShowdownPanel({
   const result = state.result!;
   const winDelay = winnerAt(state.players.length);
   const reveal = (s: number): CSSProperties => ({ animationDelay: `${s}s` });
+  const { winners } = result;
+  const headline =
+    winners.length === 1 && winners[0] === myId
+      ? t('showdown.youWin')
+      : t(winners.length > 1 ? 'showdown.split' : 'showdown.wins', {
+          names: winners.map((w) => state.players[w].name).join(t('join.names')),
+        });
 
   return (
-    <div className="overlay">
-      <div className="dialog showdown" role="dialog" aria-modal="true" aria-labelledby="showdown-title">
-        <h2 id="showdown-title">{t('showdown.title', { n: state.round })}</h2>
-        <div className="showdown-rows">
-          {state.players.map((p, idx) => {
-            const ev = result.evals[p.id];
-            const isWinner = result.winners.includes(p.id);
-            const delta = result.deltas[p.id];
-            const rowDelay = BASE + idx * ROW_STEP;
-            // 无需拆分的特殊牌型整手一组
-            const groups = ev.split ? [ev.split.bottom, ev.split.kicker] : [p.hand];
-            let cardIdx = 0;
-            return (
-              <div
-                key={p.id}
-                className={`showdown-row ${isWinner ? 'winner' : ''}`}
-                style={
-                  { '--row-delay': `${rowDelay}s`, '--win-delay': `${winDelay}s` } as CSSProperties
-                }
-              >
-                <div className="showdown-name">
-                  <span>{p.name}</span>
-                  {p.id === myId && <span className="tag">{t('showdown.you')}</span>}
-                </div>
-                <div className="showdown-cards">
-                  {groups.map((cards, g) => (
-                    <div key={g} className="card-group">
-                      {cards.map((c) => (
-                        <FlipCard
-                          key={c.id}
-                          card={c}
-                          delay={rowDelay + 0.12 + cardIdx++ * CARD_STEP}
-                        />
-                      ))}
-                    </div>
-                  ))}
-                </div>
-                <div className="showdown-eval fade-in" style={reveal(rowDelay + 0.55)}>
-                  <b>{labelText(t, ev.label)}</b>
-                  <span>{detailText(t, ev.detail)}</span>
-                </div>
-                <div className="showdown-delta fade-in" style={reveal(winDelay + 0.15)}>
-                  <b className={delta >= 0 ? 'plus' : 'minus'}>
-                    {delta > 0 ? '+' : ''}
-                    {fmtNum(delta)}
-                  </b>
-                  <span>{scoreText(t, p.score)}</span>
-                </div>
+    <section className="showdown" aria-labelledby="showdown-title">
+      {/* 先写「摊牌」，全部亮完才换成赢家的名字 */}
+      <h1 className="title" id="showdown-title">
+        <span className="until" style={reveal(winDelay)} aria-hidden="true">
+          {t('table.phase.showdown')}
+        </span>
+        <span className="fade-in" style={reveal(winDelay)}>
+          {headline}
+        </span>
+      </h1>
+      <ul className="hands">
+        {state.players.map((p, idx) => {
+          const ev = result.evals[p.id];
+          const isWinner = winners.includes(p.id);
+          const delta = result.deltas[p.id];
+          const rowDelay = BASE + idx * ROW_STEP;
+          // 无需拆分的特殊牌型整手一组
+          const groups = ev.split ? [ev.split.bottom, ev.split.kicker] : [p.hand];
+          let cardIdx = 0;
+          return (
+            <li
+              key={p.id}
+              className={isWinner ? 'winner' : ''}
+              style={
+                { '--row-delay': `${rowDelay}s`, '--win-delay': `${winDelay}s` } as CSSProperties
+              }
+            >
+              <div className="hands-name">
+                <strong>{p.name}</strong>
+                {p.id === myId && <span className="tag">{t('showdown.you')}</span>}
               </div>
-            );
-          })}
-        </div>
-        <div className="dialog-actions fade-in" style={reveal(winDelay + 0.4)}>
-          <button className="btn" onClick={onExit}>
-            {exitLabel}
+              <div className="hands-cards">
+                {groups.map((cards, g) => (
+                  <div key={g}>
+                    {cards.map((c) => (
+                      <FlipCard
+                        key={c.id}
+                        card={c}
+                        delay={rowDelay + 0.12 + cardIdx++ * CARD_STEP}
+                      />
+                    ))}
+                  </div>
+                ))}
+              </div>
+              <div className="hands-eval fade-in" style={reveal(rowDelay + 0.55)}>
+                <strong>{labelText(t, ev.label)}</strong>
+                <span>{detailText(t, ev.detail)}</span>
+              </div>
+              <div className="hands-delta fade-in" style={reveal(winDelay + 0.15)}>
+                <strong>
+                  {delta > 0 ? '+' : ''}
+                  {fmtNum(delta)}
+                </strong>
+                <span>{t('showdown.total', { n: fmtNum(p.score) })}</span>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="row">
+        {state.players[myId].away ? (
+          <button className="pill" onClick={onBack}>
+            {t('table.comeBack')}
           </button>
-          {state.players[myId].away ? (
-            <button className="btn btn-primary" onClick={onBack}>
-              {t('table.comeBack')}
-            </button>
-          ) : canNextRound ? (
-            <button className="btn btn-primary" onClick={onNextRound}>
-              {t('showdown.next')}
-            </button>
-          ) : (
-            <span className="hint">{t('showdown.waitHost')}</span>
-          )}
-        </div>
+        ) : canNextRound ? (
+          <button className="start" onClick={onNextRound}>
+            <span className="go">
+              <Play />
+            </span>
+            {t('showdown.next')}
+          </button>
+        ) : (
+          <span className="note">{t('showdown.waitHost')}</span>
+        )}
+        <button className="text" onClick={onExit}>
+          {exitLabel}
+        </button>
       </div>
-    </div>
+    </section>
   );
 }

@@ -9,17 +9,14 @@ interface Props {
   onClose: () => void;
 }
 
-/** 牌局中点 logo 回首页前的确认：误点一下不该丢掉整盘牌 */
+/** 牌局中点返回键回首页前的确认：误点一下不该丢掉整盘牌 */
 export function ExitDialog({ note, exitLabel, onExit, onClose }: Props) {
   const { t } = useI18n();
   useEscape(onClose);
   return (
-    <div
-      className="overlay"
-      onClick={onClose}
-    >
+    <div className="scrim" onClick={onClose}>
       <div
-        className="dialog exit"
+        className="sheet"
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="exit-title"
@@ -28,12 +25,12 @@ export function ExitDialog({ note, exitLabel, onExit, onClose }: Props) {
       >
         <h2 id="exit-title">{t('exit.title')}</h2>
         <p id="exit-note">{note}</p>
-        <div className="dialog-actions">
-          <button className="btn" onClick={onExit}>
-            {exitLabel}
-          </button>
-          <button className="btn btn-primary" autoFocus onClick={onClose}>
+        <div className="row">
+          <button className="pill" autoFocus onClick={onClose}>
             {t('exit.stay')}
+          </button>
+          <button className="text" onClick={onExit}>
+            {exitLabel}
           </button>
         </div>
       </div>

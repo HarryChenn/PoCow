@@ -7,12 +7,12 @@ interface Props {
   withUnit?: boolean;
 }
 
-/** 累计分数：数字用牌面字体，赢绿输红，0 分不抢眼 */
+/** 累计分数：还是 0 分时不抢眼 */
 export function Score({ n, withUnit }: Props) {
   const { t } = useI18n();
   const [num, unit] = scoreText(t, n).split(' ');
   return (
-    <span className={`score ${n > 0 ? 'plus' : n < 0 ? 'minus' : ''}`}>
+    <span className={n === 0 ? 'score score-zero' : 'score'}>
       <b>{num}</b>
       {withUnit && <small> {unit}</small>}
     </span>

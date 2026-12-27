@@ -1,11 +1,12 @@
 import { ReactNode, useState } from 'react';
+import { ArrowLeftRight, X } from 'lucide-react';
 import { Card, rankLabel, totalPoints } from '../engine/cards';
 import { bonusOf3, evaluateChosen, evaluateHand, handBonus, isNiuBottom } from '../engine/scoring';
 import { Rich, useI18n } from '../i18n';
 import { Key } from '../i18n/dict';
 import { detailText, labelText, niuText } from '../i18n/format';
 import { CardView } from './CardView';
-import { CloseIcon, SwapIcon } from './icons';
+import { IconBtn } from './bits';
 import { useEscape } from './useEscape';
 import {
   cards,
@@ -92,7 +93,7 @@ function Practice() {
         {full && niu && evaluateHand(hand).payout > ev.payout && ` ${t('rules.try.better')}`}
       </p>
       <button
-        className="btn btn-small"
+        className="pill light"
         onClick={() => {
           setHand(practiceHand());
           setPicked([]);
@@ -219,8 +220,7 @@ function HandsTab({ hand }: { hand?: Card[] }) {
           <li key={b.key}>
             <Row list={b.hand} />
             <span className="num">
-              <i>×</i>
-              {(b.hand.length === 3 ? bonusOf3(b.hand) : handBonus(b.hand)).mult}
+              ×{(b.hand.length === 3 ? bonusOf3(b.hand) : handBonus(b.hand)).mult}
             </span>
             <span>
               <Rich k={b.key} />
@@ -294,7 +294,7 @@ function SwapTab() {
                 </span>
                 <figcaption>{t('rules.deck.out')}</figcaption>
               </figure>
-              <SwapIcon />
+              <ArrowLeftRight />
               <figure>
                 <span className="deck-stack">
                   <CardView hidden />
@@ -315,7 +315,7 @@ function SwapTab() {
                 <Backs on={3} />
                 <figcaption>{t('rules.player.you')}</figcaption>
               </figure>
-              <SwapIcon />
+              <ArrowLeftRight />
               <figure>
                 <Backs on={1} />
                 <figcaption>{t('rules.player.them')}</figcaption>
@@ -330,48 +330,41 @@ function SwapTab() {
   );
 }
 
-export function RulesModal({ onClose, initialTab = 'win', hand }: Props) {
+/**
+ * 规则面板：靠右浮着，不挡手牌也不锁住牌局，对着自己的牌查牌型表就行；
+ * 手机上从底下升起来。
+ */
+export function RulesPanel({ onClose, initialTab = 'win', hand }: Props) {
   const { t } = useI18n();
   const [tab, setTab] = useState<RulesTab>(initialTab);
   useEscape(onClose);
 
   return (
-    <div
-      className="overlay"
-      onClick={onClose}
-    >
-      <div
-        className="dialog rules"
-        role="dialog"
-        aria-modal="true"
-        aria-label={t('rules.title')}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="rules-head">
-          <div className="segments segments-text" role="group" aria-label={t('rules.title')}>
-            {TABS.map((k) => (
-              <button
-                key={k}
-                className={tab === k ? 'on' : ''}
-                aria-pressed={tab === k}
-                autoFocus={k === initialTab}
-                onClick={() => setTab(k)}
-              >
-                {t(`rules.tab.${k}`)}
-              </button>
-            ))}
-          </div>
-          <button className="btn btn-round" aria-label={t('rules.close')} onClick={onClose}>
-            <CloseIcon />
-          </button>
-        </div>
-        {/* 换页时从头看起 */}
-        <div className="rules-body" key={tab}>
-          {tab === 'win' && <WinTab />}
-          {tab === 'hands' && <HandsTab hand={hand} />}
-          {tab === 'swap' && <SwapTab />}
-        </div>
+    <aside className="panel rules" role="dialog" aria-label={t('rules.title')}>
+      <div className="head">
+        <h2>{t('rules.heading')}</h2>
+        <IconBtn label={t('rules.close')} onClick={onClose}>
+          <X />
+        </IconBtn>
       </div>
-    </div>
+      <div className="seg" role="group" aria-label={t('rules.title')}>
+        {TABS.map((k) => (
+          <button
+            key={k}
+            aria-pressed={tab === k}
+            autoFocus={k === initialTab}
+            onClick={() => setTab(k)}
+          >
+            {t(`rules.tab.${k}`)}
+          </button>
+        ))}
+      </div>
+      {/* 换页时从头看起 */}
+      <div className="rules-body" key={tab}>
+        {tab === 'win' && <WinTab />}
+        {tab === 'hands' && <HandsTab hand={hand} />}
+        {tab === 'swap' && <SwapTab />}
+      </div>
+    </aside>
   );
 }

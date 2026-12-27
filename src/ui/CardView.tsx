@@ -14,6 +14,8 @@ interface Props {
   slot?: string;
   /** 牌还在飞来的路上：位置留着，先不显示 */
   gone?: boolean;
+  /** 暗牌看不到牌面，可点时要另给一个读屏名字 */
+  label?: string;
   onClick?: () => void;
 }
 
@@ -25,9 +27,9 @@ const SUIT_PATH: Record<Suit, string> = {
   C: 'M12 2a4.6 4.6 0 0 0-3.9 7A4.7 4.7 0 1 0 11 16.3c-.2 2.1-1 4-2.5 5.7h7c-1.5-1.7-2.3-3.6-2.5-5.7A4.7 4.7 0 1 0 15.9 9 4.6 4.6 0 0 0 12 2z',
 };
 
-function SuitIcon({ suit }: { suit: Suit }) {
+function SuitIcon({ suit, className }: { suit: Suit; className: string }) {
   return (
-    <svg className="card-pip" viewBox="0 0 24 24" aria-hidden="true">
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
       <path d={SUIT_PATH[suit]} fill="currentColor" />
     </svg>
   );
@@ -41,8 +43,18 @@ function CowIcon() {
   );
 }
 
-/** 牌面尺寸由所在容器的 --cw（牌宽）决定，见 styles.css */
-export function CardView({ card, hidden, selectable, picked, fresh, slot, gone, onClick }: Props) {
+/** 牌面尺寸由所在容器的 --cw（牌宽）决定，见 styles.css。王是反过来的黑牌白牛，一眼能认出来 */
+export function CardView({
+  card,
+  hidden,
+  selectable,
+  picked,
+  fresh,
+  slot,
+  gone,
+  label,
+  onClick,
+}: Props) {
   const cls = ['card', selectable && 'selectable', picked && 'picked', fresh && 'fresh', gone && 'gone'];
   const interactive = selectable
     ? {
@@ -63,6 +75,7 @@ export function CardView({ card, hidden, selectable, picked, fresh, slot, gone, 
       <div
         className={[...cls, 'card-back'].filter(Boolean).join(' ')}
         data-slot={slot}
+        aria-label={selectable ? label : undefined}
         {...interactive}
       />
     );
@@ -81,7 +94,9 @@ export function CardView({ card, hidden, selectable, picked, fresh, slot, gone, 
       {...interactive}
     >
       <span className="card-rank">{joker ? 'JOKER' : rankLabel(card.rank)}</span>
-      {joker ? <CowIcon /> : <SuitIcon suit={card.suit!} />}
+      {/* 点数下面再来一枚小花色：牌叠着时也认得出 */}
+      {!joker && <SuitIcon suit={card.suit!} className="card-corner" />}
+      {joker ? <CowIcon /> : <SuitIcon suit={card.suit!} className="card-pip" />}
     </div>
   );
 }

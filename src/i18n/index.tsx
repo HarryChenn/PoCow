@@ -1,10 +1,8 @@
 import { createContext, Fragment, ReactNode, useContext, useEffect, useState } from 'react';
-import { GlobeIcon } from '../ui/icons';
 import { load, save } from '../storage';
 import { AI_NAMES, en, Key, zh } from './dict';
 
 export type Lang = 'en' | 'zh';
-export const LANGS: Lang[] = ['en', 'zh'];
 
 const DICTS: Record<Lang, Record<Key, string>> = { en, zh };
 const STORE_KEY = 'pocow-lang';
@@ -75,20 +73,17 @@ export function aiNames(lang: Lang): string[] {
 }
 
 /** 语言切换：只有两种语言，一个按钮显示「另一种」即可 */
-export function LangSwitch({ className = '' }: { className?: string }) {
-  const { lang, setLang, t } = useI18n();
-  const other = LANGS.find((l) => l !== lang)!;
+export function LangSwitch() {
+  const { lang, setLang } = useI18n();
+  const zh = lang === 'zh';
   return (
-    <div className={`lang-switch ${className}`}>
-      <button
-        className="btn btn-small btn-collapse"
-        lang={other === 'zh' ? 'zh-CN' : 'en'}
-        title={t('lang.switch')}
-        onClick={() => setLang(other)}
-      >
-        <GlobeIcon />
-        <span>{translate(other, `lang.${other}` as Key)}</span>
-      </button>
-    </div>
+    <button
+      className="ic lang"
+      lang={zh ? 'en' : 'zh-CN'}
+      aria-label={zh ? 'EN, switch to English' : '中，切换到中文'}
+      onClick={() => setLang(zh ? 'en' : 'zh')}
+    >
+      {zh ? 'EN' : '中'}
+    </button>
   );
 }
