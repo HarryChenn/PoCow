@@ -1,20 +1,22 @@
 import { CSSProperties, FormEvent, useState } from 'react';
+import { ArrowRight, Play, Plus } from 'lucide-react';
 import { Card } from '../engine/cards';
-import { normalizeCode } from '../net/code';
+import { CODE_LENGTH, normalizeCode } from '../net/code';
 import { loadRejoin } from '../net/client';
+import { load, save } from '../storage';
+import { IconBtn, Nav } from './bits';
 import { CardView } from './CardView';
-import { BookIcon } from './icons';
 import { Logo } from './Logo';
-import { RulesModal } from './RulesModal';
-import { LangSwitch, useI18n } from '../i18n';
+import { RulesPanel } from './RulesPanel';
+import { useI18n } from '../i18n';
 
-/** 开屏装饰：一手 10-J-Q-K-Joker */
-const TITLE_CARDS: Card[] = [
-  { id: 'title-10', rank: 10, suit: 'H' },
-  { id: 'title-j', rank: 11, suit: 'S' },
-  { id: 'title-q', rank: 12, suit: 'D' },
-  { id: 'title-k', rank: 13, suit: 'C' },
-  { id: 'title-joker', rank: 14, suit: null },
+/** 首页的「封面」：一手 10-J-Q-K-王，最大的五张顺子 */
+const COVER: Card[] = [
+  { id: 'cover-10', rank: 10, suit: 'H' },
+  { id: 'cover-j', rank: 11, suit: 'S' },
+  { id: 'cover-q', rank: 12, suit: 'D' },
+  { id: 'cover-k', rank: 13, suit: 'C' },
+  { id: 'cover-joker', rank: 14, suit: null },
 ];
 
 interface Props {
@@ -27,124 +29,128 @@ interface Props {
 
 export function HomeScreen({ onSolo, onCreate, onJoin, busy, error }: Props) {
   const { t } = useI18n();
-  const [name, setName] = useState(() => localStorage.getItem('pocow-name') ?? '');
+  const [name, setName] = useState(() => load('pocow-name') ?? '');
   const [aiCount, setAiCount] = useState(3);
-  /** 上次中途离开的房间：一键回到原座位 */
-  const [rejoin] = useState(() => loadRejoin());
+  /** 上次中途离开的房间：一键回到原座位。每次现查，房间没了就不再显示 */
+  const rejoin = loadRejoin();
   const [code, setCode] = useState('');
   const [showRules, setShowRules] = useState(false);
 
   const finalName = () => {
-    const n = name.trim().slice(0, 12) || t('home.playerDefault');
-    localStorage.setItem('pocow-name', n);
-    return n;
+    // 没填就用当前语言的「玩家」，但不存：否则下次昵称框里会冒出一个没填过的名字
+    const n = name.trim().slice(0, 12);
+    save('pocow-name', n || null);
+    return n || t('home.playerDefault');
   };
 
   const submitCode = (e: FormEvent) => {
     e.preventDefault();
-    if (!busy && code.length === 5) onJoin(finalName(), code);
+    if (!busy && code.length === CODE_LENGTH) onJoin(finalName(), code);
   };
 
   return (
-    <div className="setup-screen">
-      <nav className="corner">
-        <button className="btn btn-small" onClick={() => setShowRules(true)}>
-          <BookIcon />
-          {t('home.viewRules')}
-        </button>
-        <LangSwitch />
-      </nav>
+    <main className="page">
+      <Nav onRules={() => setShowRules(true)} />
 
-      <div className="title-cards" aria-hidden="true">
-        {TITLE_CARDS.map((c, i) => (
-          <div key={c.id} style={{ '--i': i } as CSSProperties}>
-            <CardView card={c} />
-          </div>
-        ))}
-      </div>
-      <h1 className="game-title">
-        <Logo />
-        {t('home.subtitle') && <small>{t('home.subtitle')}</small>}
-      </h1>
-
-      <label className="field name-field">
-        <span>{t('home.nickname')}</span>
-        <input
-          className="text-input"
-          value={name}
-          maxLength={12}
-          placeholder={t('home.playerDefault')}
-          onChange={(e) => setName(e.target.value)}
-        />
-      </label>
-
-      <div className="modes">
-        <section className="mode">
-          <h2>{t('home.soloSection')}</h2>
-          <div className="field">
-            <span id="ai-count">{t('home.aiOpponents')}</span>
-            <div className="segments" role="group" aria-labelledby="ai-count">
-              {[2, 3, 4, 5, 6, 7].map((n) => (
-                <button
-                  key={n}
-                  className={aiCount === n ? 'on' : ''}
-                  aria-pressed={aiCount === n}
-                  onClick={() => setAiCount(n)}
-                >
-                  {n}
-                </button>
-              ))}
+      <div className="split">
+        <div className="fan" aria-hidden="true">
+          {COVER.map((c, i) => (
+            <div key={c.id} style={{ '--i': i - 2 } as CSSProperties}>
+              <CardView card={c} />
             </div>
-          </div>
-          <button
-            className="btn btn-primary btn-wide"
-            disabled={!!busy}
-            onClick={() => onSolo(finalName(), aiCount)}
-          >
-            {t('home.startSolo')}
-          </button>
-        </section>
+          ))}
+        </div>
 
-        <section className="mode">
-          <h2>{t('home.onlineSection')}</h2>
-          <form className="field" onSubmit={submitCode}>
-            <label htmlFor="room-code">{t('home.roomCode')}</label>
-            <div className="join-row">
-              <input
-                id="room-code"
-                className="text-input code-input"
-                value={code}
-                maxLength={5}
-                autoComplete="off"
-                autoCapitalize="characters"
-                onChange={(e) => setCode(normalizeCode(e.target.value))}
-              />
-              <button className="btn" disabled={!!busy || code.length !== 5}>
-                {t('home.joinRoom')}
+        <div className="about">
+          <h1 className="title">
+            <Logo />
+            {t('home.subtitle') && <small>{t('home.subtitle')}</small>}
+          </h1>
+          <p className="lead">{t('home.lead')}</p>
+
+          <label className="field">
+            <span>{t('home.nickname')}</span>
+            <input
+              value={name}
+              maxLength={12}
+              autoComplete="off"
+              placeholder={t('home.playerDefault')}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </label>
+
+          <section className="solo">
+            <button
+              className="start"
+              disabled={!!busy}
+              onClick={() => onSolo(finalName(), aiCount)}
+            >
+              <span className="go">
+                <Play />
+              </span>
+              {t('home.startSolo')}
+            </button>
+            <div className="count">
+              <span id="ai-count">{t('home.aiOpponents')}</span>
+              <div className="seg" role="group" aria-labelledby="ai-count">
+                {[2, 3, 4, 5, 6, 7].map((n) => (
+                  <button key={n} aria-pressed={aiCount === n} onClick={() => setAiCount(n)}>
+                    {n}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          <section className="online">
+            <h2>{t('home.onlineSection')}</h2>
+            <div className="row">
+              <form className="field" onSubmit={submitCode}>
+                <label htmlFor="room-code">{t('home.roomCode')}</label>
+                <input
+                  id="room-code"
+                  className="code-input"
+                  value={code}
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  // 输入法选字途中不能改写内容，否则打 abcde 会变成 AABABC…；等选完再整理
+                  onChange={(e) =>
+                    setCode(
+                      (e.nativeEvent as InputEvent).isComposing
+                        ? e.target.value
+                        : normalizeCode(e.target.value),
+                    )
+                  }
+                  onCompositionEnd={(e) => setCode(normalizeCode(e.currentTarget.value))}
+                />
+                <IconBtn
+                  label={t('home.joinRoom')}
+                  disabled={!!busy || code.length !== CODE_LENGTH}
+                >
+                  <ArrowRight />
+                </IconBtn>
+              </form>
+              <button className="pill" disabled={!!busy} onClick={() => onCreate(finalName())}>
+                <Plus />
+                {t('home.createRoom')}
               </button>
             </div>
-          </form>
-          <button
-            className="btn btn-primary btn-wide"
-            disabled={!!busy}
-            onClick={() => onCreate(finalName())}
-          >
-            {t('home.createRoom')}
-          </button>
-        </section>
+            <div className="note" aria-live="polite">
+              {busy && <span>{busy}</span>}
+              {error && !busy && <span className="bad">{error}</span>}
+              {rejoin && !busy && (
+                <button className="text" onClick={() => onJoin(finalName(), rejoin.code)}>
+                  {t('home.rejoin', { code: rejoin.code })}
+                  <ArrowRight />
+                </button>
+              )}
+            </div>
+          </section>
+        </div>
       </div>
 
-      <div className="home-foot" aria-live="polite">
-        {busy && <span className="home-status">{busy}</span>}
-        {error && !busy && <span className="home-error">{error}</span>}
-        {rejoin && !busy && (
-          <button className="btn" onClick={() => onJoin(finalName(), rejoin.code)}>
-            {t('home.rejoin', { code: rejoin.code })}
-          </button>
-        )}
-      </div>
-
-      {showRules && <RulesModal onClose={() => setShowRules(false)} />}
-    </div>
+      {showRules && <RulesPanel onClose={() => setShowRules(false)} />}
+    </main>
   );
 }

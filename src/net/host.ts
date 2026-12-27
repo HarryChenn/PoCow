@@ -7,7 +7,11 @@ import { viewFor } from './view';
 
 const MAX_PLAYERS = 8;
 const MIN_PLAYERS = 3;
-
+/** 建房等这么久还没连上信令服务器，就当作连不上 */
+const OPEN_TIMEOUT_MS = 12000;
+/** 信令断开后隔多久重连：每次翻倍，封顶 */
+const RETRY_MS = 1000;
+const RETRY_MAX_MS = 15000;
 
 export interface HostEvents {
   onOpen: (code: string) => void;
@@ -56,22 +60,42 @@ export class HostSession {
     const code = makeRoomCode();
     const peer = new Peer(peerIdForCode(code));
     this.peer = peer;
+    let retry = RETRY_MS;
+    const giveUp = () => {
+      if (this.closed || this.code || this.peer !== peer) return;
+      this.closed = true; // 迟到的「连上了」不能再把人拉进一个已经放弃的房间
+      peer.destroy();
+      this.ev.onError('net.serviceFail');
+    };
+    const timer = setTimeout(giveUp, OPEN_TIMEOUT_MS);
     peer.on('open', () => {
+      clearTimeout(timer);
       if (this.closed) return;
+      retry = RETRY_MS;
+      if (this.code) return; // 断线重连成功：房间照旧
       this.code = code;
       this.ev.onOpen(code);
       this.ev.onLobby(this.lobbyView());
     });
     peer.on('error', (err) => {
+      if (this.code) return; // 房间已开：信令断了由下面的 disconnected 重连
+      clearTimeout(timer);
       const type = (err as { type?: string }).type;
-      if (type === 'unavailable-id' && attempt < 3) {
+      if (type === 'unavailable-id' && attempt < 3 && !this.closed) {
         peer.destroy();
         this.open(attempt + 1);
         return;
       }
-      if (!this.closed && !this.code) {
-        this.ev.onError('net.serviceFail');
-      }
+      giveUp();
+    });
+    // 信令只管「介绍认识」，断了不影响已经连上的人；但不接回来，新朋友进不来、
+    // 掉线的人也回不来。手机上切出去发个房间码就会断，所以要一直重试
+    peer.on('disconnected', () => {
+      if (!this.code || this.closed) return;
+      setTimeout(() => {
+        if (!this.closed && peer.disconnected && !peer.destroyed) peer.reconnect();
+      }, retry);
+      retry = Math.min(retry * 2, RETRY_MAX_MS);
     });
     peer.on('connection', (conn) => {
       conn.on('data', (d) => this.handleMsg(conn, d as ClientMsg));
@@ -85,14 +109,14 @@ export class HostSession {
   }
 
   private handleMsg(conn: DataConnection, msg: ClientMsg) {
+    if (this.closed) return; // 解散后还在路上的消息
     if (msg.t === 'hello') {
       if (this.seatOf(conn) >= 0) return;
       if (this.state) return this.rejoin(conn, msg.token);
       if (this.seats.length >= MAX_PLAYERS) return this.reject(conn, 'net.roomFull');
       const base = String(msg.name || this.fallbackName).slice(0, 12);
-      const name = this.seats.some((s) => s.name === base)
-        ? `${base}${this.seats.length + 1}`
-        : base;
+      let name = base;
+      for (let n = 2; this.seats.some((s) => s.name === name); n++) name = `${base}${n}`;
       const token = makeToken();
       this.seats.push({ name, kind: 'remote', conn, connected: true, token });
       this.send(conn, { t: 'welcome', seat: this.seats.length - 1, token });

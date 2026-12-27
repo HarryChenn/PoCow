@@ -59,7 +59,10 @@ function Game() {
 
   const startSolo = (name: string, aiCount: number) => {
     setHomeError(null);
-    setSoloState(createGame([name, ...aiNames(lang).slice(0, aiCount)], [0]));
+    // 玩家要是也叫「阿牛」，AI 就换个人来
+    const ais = aiNames(lang).filter((n) => n !== name);
+    while (ais.length < aiCount) ais.push(`AI-${ais.length}`);
+    setSoloState(createGame([name, ...ais.slice(0, aiCount)], [0]));
     setMode('solo');
   };
 

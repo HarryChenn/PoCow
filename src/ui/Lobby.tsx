@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import { Check, Copy, LogOut, Play, Plus, X } from 'lucide-react';
 import { LobbyView } from '../net/protocol';
-import { LangSwitch, useI18n } from '../i18n';
-import { LeaveIcon } from './icons';
+import { useI18n } from '../i18n';
+import { IconBtn, Nav } from './bits';
+import { RulesPanel } from './RulesPanel';
 
 interface Props {
   lobby: LobbyView;
@@ -17,6 +19,7 @@ interface Props {
 export function Lobby({ lobby, isHost, onAddAi, onRemove, onStart, onLeave, leaveLabel }: Props) {
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
+  const [showRules, setShowRules] = useState(false);
   const full = lobby.players.length >= lobby.maxPlayers;
 
   const copyCode = async () => {
@@ -25,64 +28,72 @@ export function Lobby({ lobby, isHost, onAddAi, onRemove, onStart, onLeave, leav
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      /* 剪贴板不可用时忽略 */
+      /* 剪贴板不可用时忽略：房间码能直接选中 */
     }
   };
 
   return (
-    <div className="setup-screen">
-      <nav className="corner">
-        <button className="btn btn-small" onClick={onLeave}>
-          <LeaveIcon />
-          {leaveLabel}
-        </button>
-        <LangSwitch />
-      </nav>
+    <main className="page">
+      <Nav onRules={() => setShowRules(true)}>
+        <IconBtn label={leaveLabel} onClick={onLeave}>
+          <LogOut />
+        </IconBtn>
+      </Nav>
 
-      <div className="lobby">
-        <h1>{t('lobby.title')}</h1>
-        <div className="lobby-code-row">
-          <span className="lobby-code">{lobby.code}</span>
-          <button className="btn" onClick={copyCode}>
-            {copied ? t('lobby.copied') : t('lobby.copyCode')}
-          </button>
+      <div className="split lobby">
+        <div className="about">
+          <p className="lead">{t('home.roomCode')}</p>
+          <h1 className="title">
+            <span className="lobby-code">{lobby.code}</span>
+            <IconBtn label={t(copied ? 'lobby.copied' : 'lobby.copyCode')} onClick={copyCode}>
+              {copied ? <Check /> : <Copy />}
+            </IconBtn>
+          </h1>
+          <p className="lead">{t('lobby.shareHint')}</p>
+          {isHost && (
+            <button className="start" disabled={!lobby.canStart} onClick={onStart}>
+              <span className="go">
+                <Play />
+              </span>
+              {t('lobby.start')}
+            </button>
+          )}
+          <p className="note" aria-live="polite">
+            {isHost ? !lobby.canStart && t('lobby.needPlayers') : t('lobby.waitHost')}
+          </p>
         </div>
-        <p className="hint">{t('lobby.shareHint')}</p>
 
-        <ul className="lobby-list">
-          {lobby.players.map((p, i) => (
-            <li key={i}>
-              <span className="lobby-name">{p.name}</span>
-              {p.kind !== 'remote' && <span className="tag">{t(`lobby.kind.${p.kind}`)}</span>}
-              {!p.connected && <span className="tag away-tag">{t('lobby.disconnected')}</span>}
-              {isHost && p.kind !== 'host' && (
-                <button className="btn btn-small" onClick={() => onRemove?.(i)}>
-                  {t(p.kind === 'ai' ? 'lobby.remove' : 'lobby.kick')}
-                </button>
-              )}
-            </li>
-          ))}
-          <li className="lobby-seats">
-            <span className="lobby-name">
-              {t('lobby.seats', { n: lobby.players.length, max: lobby.maxPlayers })}
-            </span>
+        <section>
+          <div className="bar">
+            <h2>{t('lobby.seats', { n: lobby.players.length, max: lobby.maxPlayers })}</h2>
             {isHost && !full && (
-              <button className="btn btn-small" onClick={onAddAi}>
+              <button className="text" onClick={onAddAi}>
+                <Plus />
                 {t('lobby.addAi')}
               </button>
             )}
-          </li>
-        </ul>
-
-        {isHost ? (
-          <button className="btn btn-primary btn-wide" disabled={!lobby.canStart} onClick={onStart}>
-            {t('lobby.start')}
-          </button>
-        ) : (
-          <p className="hint">{t('lobby.waitHost')}</p>
-        )}
-        {isHost && !lobby.canStart && <p className="hint">{t('lobby.needPlayers')}</p>}
+          </div>
+          <ul className="players">
+            {lobby.players.map((p, i) => (
+              <li key={i}>
+                <strong>{p.name}</strong>
+                {p.kind !== 'remote' && <span className="tag">{t(`lobby.kind.${p.kind}`)}</span>}
+                {!p.connected && <span className="tag">{t('lobby.disconnected')}</span>}
+                {isHost && p.kind !== 'host' && (
+                  <IconBtn
+                    label={`${t(p.kind === 'ai' ? 'lobby.remove' : 'lobby.kick')} ${p.name}`}
+                    onClick={() => onRemove?.(i)}
+                  >
+                    <X />
+                  </IconBtn>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
       </div>
-    </div>
+
+      {showRules && <RulesPanel onClose={() => setShowRules(false)} />}
+    </main>
   );
 }

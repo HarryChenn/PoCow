@@ -13,7 +13,9 @@ function unit(t: TFn, n: number): string {
 
 /** 分数：整数原样，平分底池产生的小数留一位；负号用真正的减号 */
 export function fmtNum(n: number): string {
-  return (Number.isInteger(n) ? String(n) : n.toFixed(1)).replace('-', '−');
+  // 平分会累积出 1e-15 这样的零头，先抹到一位小数再看是不是整数
+  const r = Math.round(n * 10) / 10 || 0;
+  return (Number.isInteger(r) ? String(r) : r.toFixed(1)).replace('-', '−');
 }
 
 /** 带单位的分数，如「12 pts」「12 分」 */

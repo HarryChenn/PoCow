@@ -94,7 +94,8 @@ function texas(flush: boolean): number {
   if (p1) return pack(1, p1 * 4096 + singles, 4);
   let high = 0;
   if (nSingles === 5) {
-    if (T[0] - T[4] === 4) high = T[0];
+    // 王（15）只接在 K 后面，见 compare.ts
+    if (T[0] === 15 ? T[1] === 13 && T[4] === 10 : T[0] - T[4] === 4) high = T[0];
     if (T[0] === 14 && T[1] === 5 && T[4] === 2) high = 5;
   }
   if (high) return pack(flush ? 8 : 4, high, 1);

@@ -1,4 +1,5 @@
-import { ReactNode, useEffect, useRef, useState } from 'react';
+import { CSSProperties, ReactNode, useEffect, useRef, useState } from 'react';
+import { ArrowLeftRight, BookOpen, ChevronLeft, Coffee } from 'lucide-react';
 import {
   availableTargets,
   bestBottomIds,
@@ -9,15 +10,14 @@ import {
   LogKind,
   sessionOf,
 } from '../engine/game';
-import { evaluateChosen, evaluateHand, HandEval, isNiuBottom } from '../engine/scoring';
+import { evaluateChosen, evaluateHand, HandEval } from '../engine/scoring';
 import { PlayerAction } from '../net/protocol';
 import { CardView } from './CardView';
 import { ShowdownPanel } from './ShowdownPanel';
-import { RulesModal } from './RulesModal';
+import { RulesPanel } from './RulesPanel';
 import { ExitDialog } from './ExitDialog';
 import { slotKey, useSwapMotion } from './useSwapMotion';
-import { BookIcon, CupIcon, SwapIcon } from './icons';
-import { Logo } from './Logo';
+import { IconBtn } from './bits';
 import { Score } from './Score';
 import { LangSwitch, useI18n } from '../i18n';
 import { detailText, labelText, logText, niuText } from '../i18n/format';
@@ -45,7 +45,7 @@ interface Props {
   /** 是否能开下一局（客户端为 false，显示等待房主） */
   canNextRound: boolean;
   exitLabel: string;
-  /** 中途离开的后果，点 logo 回首页时说明 */
+  /** 中途离开的后果，点返回键时说明 */
   exitNote: string;
   onExit: () => void;
 }
@@ -151,6 +151,7 @@ export function GameTable({
   };
 
   const phaseText = (): ReactNode => {
+    if (away) return t('table.awayTag');
     if (state.phase === 'showdown') return t('table.phase.showdown');
     const total = state.players.length;
     const done = state.players.filter((p) =>
@@ -176,11 +177,8 @@ export function GameTable({
     if (partner) return text(t('table.swappingWith', { name: partner }));
     if (iAmFree && !discarding && targets.includes(p.id)) {
       return (
-        <button
-          className="btn btn-small seat-swap"
-          onClick={() => onAction({ k: 'request', to: p.id })}
-        >
-          <SwapIcon />
+        <button className="seat-swap" onClick={() => onAction({ k: 'request', to: p.id })}>
+          <ArrowLeftRight />
           {t((me.swapsWith[p.id] ?? 0) > 0 ? 'table.swapAgain' : 'table.swapBtn')}
         </button>
       );
@@ -214,7 +212,8 @@ export function GameTable({
     }
     return bottom.length > 0 && <b>{sumText(bottom)}</b>;
   };
-  const readoutGood = state.phase === 'arrange' && isNiuBottom(bottom);
+  /** 排成几列：手机上一行最多四家，再多就分两行 */
+  const perRow = opponents.length > 4 ? Math.ceil(opponents.length / 2) : opponents.length;
 
   /** 手牌下方：一句提示 + 对应按钮，任一时刻只有一组 */
   const dock = (): { prompt?: ReactNode; waiting?: boolean; actions?: ReactNode } => {
@@ -222,7 +221,7 @@ export function GameTable({
       return {
         prompt: t('table.awayBanner'),
         actions: (
-          <button className="btn btn-primary" onClick={() => onAction({ k: 'back' })}>
+          <button className="pill" onClick={() => onAction({ k: 'back' })}>
             {t('table.comeBack')}
           </button>
         ),
@@ -238,13 +237,10 @@ export function GameTable({
         ),
         actions: (
           <>
-            <button
-              className="btn btn-primary"
-              onClick={() => onAction({ k: 'respond', accept: true })}
-            >
+            <button className="pill" onClick={() => onAction({ k: 'respond', accept: true })}>
               {t('table.accept')}
             </button>
-            <button className="btn" onClick={() => onAction({ k: 'respond', accept: false })}>
+            <button className="pill light" onClick={() => onAction({ k: 'respond', accept: false })}>
               {t('table.refuse')}
             </button>
           </>
@@ -271,7 +267,7 @@ export function GameTable({
           prompt: t('table.arrangeNone'),
           actions: (
             <button
-              className="btn btn-primary"
+              className="pill"
               onClick={() => onAction({ k: 'arrange', bottomIds: bestBottomIds(me.hand) })}
             >
               {t('table.showHand')}
@@ -290,7 +286,7 @@ export function GameTable({
           ),
         actions: (
           <button
-            className="btn btn-primary"
+            className="pill"
             disabled={bottomSel.length !== 3}
             onClick={() => onAction({ k: 'arrange', bottomIds: bottomSel })}
           >
@@ -306,7 +302,7 @@ export function GameTable({
       return {
         prompt: t('table.discardHint'),
         actions: (
-          <button className="btn" onClick={() => setMode('idle')}>
+          <button className="pill light" onClick={() => setMode('idle')}>
             {t('table.cancel')}
           </button>
         ),
@@ -319,10 +315,10 @@ export function GameTable({
           : deckOpen && t('table.hintDeck'),
       actions: (
         <>
-          <button className="btn" disabled={!deckOpen} onClick={() => setMode('discard')}>
+          <button className="pill light" disabled={!deckOpen} onClick={() => setMode('discard')}>
             {t('table.deckSwapBtn')}
           </button>
-          <button className="btn btn-primary" onClick={() => onAction({ k: 'pass' })}>
+          <button className="pill" onClick={() => onAction({ k: 'pass' })}>
             {t('table.passBtn')}
           </button>
         </>
@@ -331,170 +327,194 @@ export function GameTable({
   };
   const { prompt, waiting, actions } = dock();
 
-  return (
-    <div className="table-screen">
-      <header className="table-header">
-        <button
-          className="brand"
-          title={t('showdown.backHome')}
-          aria-label={t('showdown.backHome')}
-          onClick={() => setConfirmExit(true)}
-        >
-          <Logo />
-          {t('table.brandSub') && <em>{t('table.brandSub')}</em>}
-        </button>
-        <span className="phase">
-          <b>{t('table.round', { n: state.round })}</b>
-          <span>{phaseText()}</span>
-        </span>
-        <nav className="header-actions">
-          {!away && (
-            <button className="btn btn-small" onClick={() => onAction({ k: 'away' })}>
-              <CupIcon />
-              {t('table.stepAway')}
-            </button>
-          )}
-          <button className="btn btn-small btn-collapse" onClick={() => setShowRules(true)}>
-            <BookIcon />
-            <span>{t('table.rules')}</span>
-          </button>
-          <LangSwitch />
-        </nav>
-      </header>
-
-      <div className="opponents">
-        {opponents.map((p) => {
-          const busySeat = state.phase === 'exchange' && isBusy(state, p.id);
-          const done = state.phase === 'arrange' ? p.arrangedDone : p.passed;
-          const canAsk = targets.includes(p.id);
-          return (
-            <div
-              key={p.id}
-              data-seat-id={p.id}
-              className={`seat ${busySeat ? 'seat-busy' : ''} ${done && !busySeat && !canAsk && !seatInAir(p.id) ? 'seat-done' : ''}`}
-            >
-              <div className="seat-head">
-                <span className="seat-name" title={p.name}>
-                  {p.name}
-                </span>
-                <Score n={p.score} />
-              </div>
-              <div className="seat-cards">
-                {p.hand.map((c, i) => (
-                  <CardView
-                    key={c.id}
-                    hidden
-                    slot={slotKey(p.id, i)}
-                    gone={inAir(p.id, i)}
-                    // 手牌已摊到桌面中央时，选中标记在那边
-                    picked={pickFrom?.id !== p.id && isPicked(c.id)}
-                  />
-                ))}
-                {p.away ? (
-                  <span className="tag away-tag">{t('table.awayTag')}</span>
-                ) : (
-                  markAi && !p.isHuman && <span className="tag">AI</span>
-                )}
-              </div>
-              <div className="seat-status">
-                {seatStatus(p)}
-                {isDeciding(p.id) && (
-                  <span className="think-dots">
-                    <i />
-                    <i />
-                    <i />
-                  </span>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="stage">
-        {pickFrom ? (
-          <div className="stage-cards">
-            {pickFrom.hand.map((c, i) => (
-              <CardView
-                key={c.id}
-                hidden
-                slot={`stage:${i}`}
-                picked={isPicked(c.id)}
-                selectable={iAmPicking}
-                onClick={() => onAction({ k: 'pick', index: i })}
-              />
-            ))}
-          </div>
-        ) : (
-          <>
-            <button
-              className={`deck ${discarding ? 'deck-on' : ''}`}
-              disabled={!deckOpen}
-              onClick={() => setMode(discarding ? 'idle' : 'discard')}
-            >
-              <span className="deck-stack">
-                <CardView hidden />
-                <CardView hidden />
-                <CardView hidden slot="deck" />
-              </span>
-              <span className="deck-count">{t('table.deck', { n: deckSize(state) })}</span>
-            </button>
-            <div className="feed">
-              {state.log
-                .filter((e) => !QUIET_LOGS.includes(e.kind))
-                .slice(-3)
-                .map((e) => (
-                  <div key={e.id}>
-                    {logText(t, e, (seat) => NAME_MARK + state.players[seat].name + NAME_MARK)
-                      .split(NAME_MARK)
-                      .map((s, i) => (i % 2 ? <b key={i}>{s}</b> : s))}
-                  </div>
-                ))}
-            </div>
-          </>
-        )}
-      </div>
-
-      <div className="hand-area" data-seat-id={myId}>
-        <div className="hand-info">
-          <span className="hand-me">
-            <span className="hand-name">{me.name}</span>
-            <Score n={me.score} withUnit />
-          </span>
-          {/* 新牌落地翻开之后才报牌型，不提前剧透 */}
-          <span
-            className={`readout ${readoutGood ? 'readout-good' : ''} ${seatInAir(myId) ? 'readout-hold' : ''}`}
+  const opponentsRow = (
+    <div
+      className="opponents"
+      style={{ '--n': opponents.length, '--row': perRow } as CSSProperties}
+    >
+      {opponents.map((p) => {
+        const busySeat = state.phase === 'exchange' && isBusy(state, p.id);
+        const done = state.phase === 'arrange' ? p.arrangedDone : p.passed;
+        const canAsk = targets.includes(p.id);
+        return (
+          <div
+            key={p.id}
+            data-seat-id={p.id}
+            className={`seat ${busySeat ? 'seat-busy' : ''} ${done && !busySeat && !canAsk && !seatInAir(p.id) ? 'seat-done' : ''}`}
           >
-            {readout()}
-          </span>
-        </div>
-        <div className="hand-cards">
-          {me.hand.map((c, i) => (
+            <div className="seat-head">
+              <strong title={p.name}>{p.name}</strong>
+              <Score n={p.score} />
+            </div>
+            <div className="seat-cards">
+              {p.hand.map((c, i) => (
+                <CardView
+                  key={c.id}
+                  hidden
+                  slot={slotKey(p.id, i)}
+                  gone={inAir(p.id, i)}
+                  // 手牌已摊到桌面中央时，选中标记在那边
+                  picked={pickFrom?.id !== p.id && isPicked(c.id)}
+                />
+              ))}
+              {p.away ? (
+                <span className="tag away-tag">{t('table.awayTag')}</span>
+              ) : (
+                markAi && !p.isHuman && <span className="tag">AI</span>
+              )}
+            </div>
+            <div className="seat-status">
+              {seatStatus(p)}
+              {isDeciding(p.id) && (
+                <span className="think-dots">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+
+  const stage = (
+    <div className="stage">
+      {pickFrom ? (
+        <div className="stage-cards">
+          {pickFrom.hand.map((c, i) => (
             <CardView
               key={c.id}
-              card={c}
-              slot={slotKey(myId, i)}
-              gone={inAir(myId, i)}
-              fresh={freshIds.includes(c.id)}
-              picked={
-                isPicked(c.id) ||
-                (arranging && bottomSel.includes(c.id)) ||
-                (state.phase === 'arrange' && !!me.chosenBottom?.includes(c.id))
-              }
-              selectable={discarding || arranging}
-              onClick={() =>
-                arranging ? setBottomSel((sel) => toggleBottom(sel, c.id)) : discardCard(c.id)
-              }
+              hidden
+              slot={`stage:${i}`}
+              label={t('card.back', { n: i + 1 })}
+              picked={isPicked(c.id)}
+              selectable={iAmPicking}
+              onClick={() => onAction({ k: 'pick', index: i })}
             />
           ))}
         </div>
-        <div className="dock">
-          <div className={waiting ? 'prompt prompt-wait' : 'prompt'} aria-live="polite">
-            {prompt}
+      ) : (
+        <div className="pile">
+          <button
+            className={discarding ? 'deck deck-on' : 'deck'}
+            disabled={!deckOpen}
+            onClick={() => setMode(discarding ? 'idle' : 'discard')}
+          >
+            <span className="deck-stack">
+              <CardView hidden />
+              <CardView hidden />
+              <CardView hidden slot="deck" />
+            </span>
+            <span className="deck-count">{t('table.deck', { n: deckSize(state) })}</span>
+          </button>
+          <div className="feed">
+            {state.log
+              .filter((e) => !QUIET_LOGS.includes(e.kind))
+              .slice(-3)
+              .map((e) => (
+                <div key={e.id}>
+                  {logText(t, e, (seat) => NAME_MARK + state.players[seat].name + NAME_MARK)
+                    .split(NAME_MARK)
+                    .map((s, i) => (i % 2 ? <b key={i}>{s}</b> : s))}
+                </div>
+              ))}
           </div>
-          <div className="dock-actions">{actions}</div>
         </div>
+      )}
+    </div>
+  );
+
+  const myHand = (
+    <div className="hand-area" data-seat-id={myId}>
+      <div className="hand-info">
+        <span className="hand-me">
+          <strong>{me.name}</strong>
+          <Score n={me.score} withUnit />
+        </span>
+        {/* 新牌落地翻开之后才报牌型，不提前剧透 */}
+        <span className={seatInAir(myId) ? 'readout readout-hold' : 'readout'}>{readout()}</span>
       </div>
+      <div className="hand-cards">
+        {me.hand.map((c, i) => (
+          <CardView
+            key={c.id}
+            card={c}
+            slot={slotKey(myId, i)}
+            gone={inAir(myId, i)}
+            fresh={freshIds.includes(c.id)}
+            picked={
+              isPicked(c.id) ||
+              (arranging && bottomSel.includes(c.id)) ||
+              (state.phase === 'arrange' && !!me.chosenBottom?.includes(c.id))
+            }
+            selectable={discarding || arranging}
+            onClick={() =>
+              arranging ? setBottomSel((sel) => toggleBottom(sel, c.id)) : discardCard(c.id)
+            }
+          />
+        ))}
+      </div>
+      {/* 有人来问时浮起一张白卡，别的时候只占位，不推动布局 */}
+      <div className={pendingToMe ? 'dock dock-ask' : 'dock'}>
+        <div className={waiting ? 'prompt prompt-wait' : 'prompt'} aria-live="polite">
+          {prompt}
+        </div>
+        <div className="row">{actions}</div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className={showRules ? 'table-screen beside' : 'table-screen'}>
+      <header className="top">
+        <IconBtn
+          className="glass"
+          label={t('showdown.backHome')}
+          onClick={() => setConfirmExit(true)}
+        >
+          <ChevronLeft />
+        </IconBtn>
+        <div className="info glass">
+          <strong>{t('table.round', { n: state.round })}</strong>
+          <span>{phaseText()}</span>
+        </div>
+        <div className="cluster glass">
+          {!away && (
+            <IconBtn label={t('table.stepAway')} onClick={() => onAction({ k: 'away' })}>
+              <Coffee />
+            </IconBtn>
+          )}
+          <IconBtn
+            label={t('table.rules')}
+            aria-pressed={showRules}
+            onClick={() => setShowRules((v) => !v)}
+          >
+            <BookOpen />
+          </IconBtn>
+          <LangSwitch />
+        </div>
+      </header>
+
+      {state.phase === 'showdown' && state.result ? (
+        <ShowdownPanel
+          key={state.round}
+          state={state}
+          myId={myId}
+          canNextRound={canNextRound}
+          onNextRound={() => onAction({ k: 'nextRound' })}
+          onBack={() => onAction({ k: 'back' })}
+          exitLabel={exitLabel}
+          onExit={onExit}
+        />
+      ) : (
+        <>
+          {opponentsRow}
+          {stage}
+          {myHand}
+        </>
+      )}
 
       {floats.map((f) => (
         <div key={f.key} className="float-text" style={{ left: f.x, top: f.y }}>
@@ -505,22 +525,11 @@ export function GameTable({
       {flightLayer}
 
       {showRules && (
-        <RulesModal
+        <RulesPanel
           initialTab={state.phase === 'arrange' ? 'win' : 'hands'}
           // 选底牌时不标，免得剧透最佳分法
           hand={state.phase === 'exchange' ? me.hand : undefined}
           onClose={() => setShowRules(false)}
-        />
-      )}
-
-      {state.phase === 'showdown' && state.result && (
-        <ShowdownPanel
-          state={state}
-          myId={myId}
-          canNextRound={canNextRound}
-          onNextRound={() => onAction({ k: 'nextRound' })}
-          exitLabel={exitLabel}
-          onExit={onExit}
         />
       )}
 

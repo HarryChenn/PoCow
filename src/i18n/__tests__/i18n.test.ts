@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { en, zh } from '../dict';
 import { translate } from '../index';
-import { detailText, labelText, logText } from '../format';
+import { detailText, fmtNum, labelText, logText } from '../format';
 import { LogEntry } from '../../engine/game';
 import { evaluateHand } from '../../engine/scoring';
 import { Card, JOKER_RANK, Suit } from '../../engine/cards';
@@ -11,8 +11,8 @@ const c = (rank: number, suit: Suit | null = 'S'): Card => ({ id: `t${seq++}`, r
 const joker = (): Card => ({ id: `t${seq++}`, rank: JOKER_RANK, suit: null });
 
 describe('文案字典', () => {
-  // 英文名就是 PoCow，没有第二个名字，这两处副标题按设计为空（组件据此不渲染）
-  const MAY_BE_EMPTY: Record<string, string[]> = { en: ['home.subtitle', 'table.brandSub'], zh: [] };
+  // 英文名就是 PoCow，没有第二个名字，副标题按设计为空（组件据此不渲染）
+  const MAY_BE_EMPTY: Record<string, string[]> = { en: ['home.subtitle'], zh: [] };
 
   it('中英文键完全一致，非豁免项均非空', () => {
     const ek = Object.keys(en).sort();
@@ -37,8 +37,7 @@ describe('文案字典', () => {
 
   it('英文不再出现 Texas Niu，中文保留德牛', () => {
     for (const [k, v] of Object.entries(en)) expect(/texas\s*niu/i.test(v), `en.${k}`).toBe(false);
-    expect(zh['home.subtitle']).toContain('牛');
-    expect(zh['table.brandSub']).toBe('德牛');
+    expect(zh['home.subtitle']).toBe('德牛');
   });
 
   it('同一条文案两种语言的占位符集合一致', () => {
@@ -130,5 +129,14 @@ describe('结构化数据按语言渲染', () => {
         expect(line.length).toBeGreaterThan(0);
       }
     }
+  });
+});
+
+describe('分数', () => {
+  it('平分累积的浮点零头不露出来', () => {
+    expect(fmtNum(0.1 + 0.2 - 0.3)).toBe('0');
+    expect(fmtNum(-1e-15)).toBe('0');
+    expect(fmtNum(7 / 3 + 7 / 3 + 7 / 3)).toBe('7');
+    expect(fmtNum(-7 / 3)).toBe('−2.3');
   });
 });
