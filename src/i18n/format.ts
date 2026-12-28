@@ -1,4 +1,5 @@
 import { Card, totalPoints } from '../engine/cards';
+import { TieBreak } from '../engine/compare';
 import { EvalDetail, HandLabel, isNiuBottom } from '../engine/scoring';
 import { Key } from './dict';
 import { Params } from './index';
@@ -41,6 +42,22 @@ export function labelText(t: TFn, label: HandLabel): string {
     case 'special':
       return label.names.map((n) => t(`special.${n}` as Key)).join(t('join.special'));
   }
+}
+
+/** 每一类整手牌的名字里已经说了几个点数，类别见 texasValue */
+const NAMED = [0, 1, 2, 1, 0, 0, 2, 1, 0];
+
+/** 打平后比的整手 5 张，只说到分出高下为止：「一对 3」「一对 3，单张 K」 */
+export function tieText(t: TFn, { value, depth }: TieBreak): string {
+  const [kind, ...nums] = value;
+  const rank = (n: number) =>
+    n === 15 ? t('rank.joker') : (['J', 'Q', 'K', 'A'][n - 11] ?? String(n));
+  const hand = t(`whole.${kind}` as Key, { a: rank(nums[0]), b: rank(nums[1] ?? 0) });
+  const rest = nums.slice(NAMED[kind], depth).map(rank);
+  if (!rest.length) return hand;
+  const ranks = rest.join(t('join.names'));
+  // 顺子只有一个「到几为止」，别的类别往下比的都是单张
+  return t(kind === 8 || kind === 4 ? 'tie.upTo' : 'tie.singles', { hand, ranks });
 }
 
 /** 选好的 3 张底牌成没成牛，为什么 */

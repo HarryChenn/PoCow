@@ -10,6 +10,7 @@
  * 牌桌自己的部分：
  * - 绿绒、木边、奶牛斑牌背、筹码。绒面上写白字，出现在首页、大厅、牌局和规则示意里。
  * - 牌永远像握在手里、摊在桌上：成扇形、叠着放、有正反面，换牌发牌都看得见它飞过去。
+ * - 标题和桌上的话用老式扑克那种粗衬线（--title），按钮、数字和小字用和 Vinyl 一样的黑体。
  * - 桌上只有手牌上方那一块会说话：黑底金线，像牌背；一次一句，字要大，别处不冒字。
  * - 金色只留给选中的牌、刚到手的牌和这一局的赢家；红色只印在牌和筹码上。
  */
@@ -33,11 +34,13 @@
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --edge: clamp(1.25rem, 4vw, 3.5rem);
   --cow-bg: #111;
+  --title: 'Title Num', 'Fraunces Variable', 'Noto Serif SC Variable', 'Noto Serif SC', 'Songti SC', serif;
+  --text: 'Geist Variable', 'Noto Sans SC Variable', 'Noto Sans SC', 'PingFang SC',
+    'Microsoft YaHei', sans-serif;
   color-scheme: light;
   background: var(--bg);
   color: var(--ink);
-  font-family: 'Geist Variable', 'Noto Sans SC Variable', 'Noto Sans SC', 'PingFang SC',
-    'Microsoft YaHei', sans-serif;
+  font-family: var(--text);
   font-size: 15px;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
@@ -95,6 +98,22 @@ svg {
 strong,
 b {
   font-weight: 600;
+}
+
+/* 老式扑克的粗衬线：标题、桌上的话、名字和牌型。按钮、数字和小字还是黑体 */
+h1,
+h2,
+h3,
+.prompt,
+.readout,
+.seat-eval,
+.seat-head strong,
+.players strong,
+.hands-name strong,
+.hands-eval strong,
+.ladder-name b {
+  font-family: var(--title);
+  font-weight: 700;
 }
 
 :focus-visible {
@@ -847,8 +866,7 @@ b {
 
 .title {
   font-size: clamp(2.6rem, 5vw, 4.2rem);
-  font-weight: 620;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.02em;
   line-height: 1.15;
 }
 
@@ -963,8 +981,7 @@ b {
 }
 
 .online h2 {
-  font-size: 1.15rem;
-  font-weight: 600;
+  font-size: 1.2rem;
 }
 
 .online .row {
@@ -1064,7 +1081,7 @@ b {
 
 .bar .title {
   font-size: clamp(1.7rem, 3vw, 2.4rem);
-  letter-spacing: -0.025em;
+  letter-spacing: -0.01em;
 }
 
 .players {
@@ -1080,7 +1097,6 @@ b {
 
 .players strong {
   overflow: hidden;
-  font-weight: 550;
   text-overflow: ellipsis;
 }
 
@@ -1344,8 +1360,7 @@ b {
 
 .seat-eval {
   color: #fff;
-  font-size: 1.05rem;
-  font-weight: 600;
+  font-size: 1.1rem;
 }
 
 .winner .seat-eval {
@@ -1625,23 +1640,20 @@ b {
 }
 
 .prompt {
-  font-size: 1.5rem;
-  font-weight: 640;
-  letter-spacing: -0.01em;
+  font-size: 1.55rem;
   line-height: 1.35;
   text-wrap: balance;
 }
 
 .prompt small {
   color: var(--soft);
+  font-family: var(--text);
   font-size: 1.05rem;
   font-weight: 500;
-  letter-spacing: 0;
 }
 
 .prompt-wait {
   color: var(--soft);
-  font-weight: 550;
 }
 
 .dock .pill,
@@ -1754,8 +1766,7 @@ b {
 }
 
 .sheet h2 {
-  font-size: 1.4rem;
-  font-weight: 640;
+  font-size: 1.45rem;
 }
 
 .sheet p {
@@ -1795,8 +1806,7 @@ b {
 }
 
 .head h2 {
-  font-size: 1.1rem;
-  font-weight: 600;
+  font-size: 1.2rem;
 }
 
 /* 本局明细，一家一格 */
@@ -1849,6 +1859,12 @@ b {
   font-variant-numeric: tabular-nums;
 }
 
+/* 打平时凭什么赢，单独一行 */
+.hands-eval p {
+  flex-basis: 100%;
+  margin-top: 0.15rem;
+}
+
 .hands-delta {
   display: grid;
   grid-area: 1 / 2 / 3 / 3;
@@ -1881,8 +1897,7 @@ b {
 .rules-body h3 {
   margin: 1.8rem 0 0.35rem;
   color: var(--ink);
-  font-size: 1.05rem;
-  font-weight: 600;
+  font-size: 1.1rem;
 }
 
 .rules-body b {
