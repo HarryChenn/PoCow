@@ -94,7 +94,7 @@ A special win pays special power × bottom multiplier:
 
 - Only **power** is compared: special win > ordinary kicker > no niu. The multiplier never affects who wins, only what is paid.
 - No niu (no bottom summing to a multiple of 10) still takes part in the comparison and loses to any hand with a niu.
-- On equal power (including everyone with no niu), the 5 cards are compared by **Texas Hold'em** rules (a Joker is the highest single card).
+- On equal power (including everyone with no niu), the 5 cards are compared by **Texas Hold'em** rules (a Joker is the highest single card). The breakdown shows what each tied hand came to.
 - **Winner takes all**: every loser pays the winner's payout (power × multiplier); winning with no niu pays 1 point; tied winners split the pot.
 
 ## Project Layout
@@ -131,8 +131,8 @@ The engine never produces display text: hand labels and log events are emitted a
 
 Clearly the same hand as [Vinyl Simulator](https://github.com/HarryChenn/Vinyl_Player_Simulator), but a card table rather than a record player.
 
-- **Shared** — white pages, near-black text, almost no borders; Geist with Noto Sans SC, and Archivo only on the card faces; black round buttons and pills for primary actions; lucide icons; controls float above a realistic scene.
-- **Its own** — a wood-rimmed green felt table; traditional card faces with cow kings, queens and jacks, and cow-patch backs; hands held as a fan; cards that are dealt, swapped and flipped in front of you; chips pushed to the winner. Gold is reserved for picked cards, a card you just received and the round's winner.
+- **Shared** — white pages, near-black text, almost no borders; Geist with Noto Sans SC for buttons, numbers and small text; black round buttons and pills for primary actions; lucide icons; controls float above a realistic scene.
+- **Its own** — a wood-rimmed green felt table; titles, names and everything the table says in a heavy old-style serif (Fraunces with Noto Serif SC); traditional card faces with cow kings, queens and jacks, and cow-patch backs; hands held as a fan; cards that are dealt, swapped and flipped in front of you; chips pushed to the winner. Gold is reserved for picked cards, a card you just received and the round's winner.
 - **Sound** — cards, chips and table knocks are synthesised in the browser (`src/ui/sound.ts`), with no audio files. The speaker button at the top of the table mutes them and is remembered.
 
 Animations are skipped when the system asks for reduced motion. Licences for the bundled fonts and libraries ship as `licenses.txt`.

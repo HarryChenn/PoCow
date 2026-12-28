@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Card, JOKER_RANK, Suit } from '../cards';
-import { compareHands, compareTexas, texasValue } from '../compare';
+import { compareHands, compareTexas, texasValue, tieBreaks } from '../compare';
 import { evaluateHand } from '../scoring';
 
 let seq = 0;
@@ -84,5 +84,36 @@ describe('Showhand 比牌 compareHands', () => {
     expect(evaluateHand(a.cards).power).toBe(5);
     expect(evaluateHand(b.cards).power).toBe(5);
     expect(compareHands(b, a)).toBeGreaterThan(0);
+  });
+});
+
+describe('打平后凭什么赢 tieBreaks', () => {
+  const seats = (...hands: Card[][]) => hands.map((h, id) => ({ id, ...hand(h) }));
+  // 底牌都是 K+4+6=20，踢脚一对 3 / 一对 2
+  const threes = () => [c(13, 'S'), c(4, 'S'), c(6, 'H'), c(3, 'S'), c(3, 'H')];
+  const twos = () => [c(13, 'H'), c(4, 'D'), c(6, 'C'), c(2, 'S'), c(2, 'H')];
+
+  it('对 3 赢对 2：看到第 1 位（对子的点数）就分出来', () => {
+    const ties = tieBreaks(seats(twos(), threes()), [1]);
+    expect(ties.get(1)).toMatchObject({ depth: 1, value: [1, 3, 13, 6, 4] });
+    expect(ties.get(0)).toMatchObject({ depth: 1, value: [1, 2, 13, 6, 4] });
+  });
+
+  it('牌力不一样的人不算；没人打平就是空的', () => {
+    const niuniu = [c(13, 'C'), c(12, 'H'), c(11, 'D'), c(4, 'H'), c(6, 'D')];
+    expect([...tieBreaks(seats(threes(), twos(), niuniu), [0]).keys()]).toEqual([0, 1]);
+    expect(tieBreaks(seats(threes(), niuniu), [0]).size).toBe(0);
+  });
+
+  it('好几家打平：输家各看到自己输的那一位，赢家看到最深的', () => {
+    const nine = [c(9, 'S'), c(4, 'H'), c(7, 'D'), c(3, 'D'), c(3, 'C')];
+    const ties = tieBreaks(seats(threes(), nine, twos()), [0]);
+    expect([0, 1, 2].map((i) => ties.get(i)!.depth)).toEqual([2, 2, 1]);
+  });
+
+  it('整手都一样大：全是 -1', () => {
+    const same = threes().map((x) => c(x.rank, x.suit === 'S' ? 'D' : 'C'));
+    const ties = tieBreaks(seats(threes(), same), [0, 1]);
+    expect([...ties.values()].map((x) => x.depth)).toEqual([-1, -1]);
   });
 });

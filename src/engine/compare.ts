@@ -66,3 +66,32 @@ export function compareHands(
   if (a.eval.power !== b.eval.power) return a.eval.power - b.eval.power;
   return compareTexas(a.cards, b.cards);
 }
+
+export interface TieBreak {
+  /** 整手 5 张的牌力向量，见 texasValue */
+  value: number[];
+  /** 看到向量的第几位才和赢家分出高下（0 是类别）；赢家取其中最深的一位 */
+  depth: number;
+}
+
+/**
+ * 牌力打平时谁凭什么赢：和赢家牌力一样的每个人各一条，没人打平就是空的。
+ * 全都一样大（平分）时 depth 为 -1。
+ */
+export function tieBreaks(
+  hands: { id: number; eval: HandEval; cards: Card[] }[],
+  winners: number[],
+): Map<number, TieBreak> {
+  const best = hands.find((h) => h.id === winners[0])!;
+  const tied = hands.filter((h) => h.eval.power === best.eval.power);
+  if (tied.length < 2) return new Map();
+  const top = texasValue(best.cards);
+  const all = tied.map((h) => {
+    const value = texasValue(h.cards);
+    return { id: h.id, value, depth: value.findIndex((v, i) => v !== top[i]) };
+  });
+  const deepest = Math.max(...all.map((x) => x.depth));
+  return new Map(
+    all.map(({ id, value, depth }) => [id, { value, depth: depth < 0 ? deepest : depth }]),
+  );
+}

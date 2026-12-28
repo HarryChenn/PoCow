@@ -1,7 +1,9 @@
 """切字体，产物都不手改：
-  src/fonts/sc.css、sc-ui.woff2  界面文案用到的汉字，单独一份小字体；别的字（玩家昵称）按需取原来那一百块
+  src/fonts/sc.css、sc-ui.woff2、sc-title.woff2
+                                 两套中文：思源黑体写正文、按钮，思源宋体写标题和桌上的话；只有界面文案用到的汉字
+  src/fonts/sc-rest.css          别的字（玩家昵称）按需取原来那一百块。光这些规则就上百 KB，页面出来以后再加载
   src/fonts/face.woff2           牌面点数用的 Archivo，只有大写字母、数字和 ×（房间码也印在牌面上）
-原来的思源黑体按字频切成一百块，界面几百个字散在二十来块里，首屏要多下半兆。
+原来的中文字体按字频切成一百块，界面几百个字散在二十来块里，首屏要多下半兆。
 用法：pip install fonttools brotli；python3 tools/font.py
 文案添了新字就重跑一次，src/fonts/__tests__/font.test.ts 会提醒。
 思路和 Vinyl_Player_Simulator 的同名脚本一样。"""
@@ -10,7 +12,12 @@ from fontTools.subset import Options, Subsetter
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 
-DIR, GEIST, OUT = 'node_modules/@fontsource-variable/noto-sans-sc/', '@fontsource-variable/geist/', 'src/fonts/'
+PKG, OUT = 'node_modules/@fontsource-variable/', 'src/fonts/'
+# 包名、字体名、可变字重范围、小字体文件名、定死的字重（标题只用一档，定死能小一半）、配它的英文字体、汉字之外还要的字
+SETS = [
+    ('noto-sans-sc', 'Noto Sans SC Variable', '100 900', 'sc-ui', None, 'geist', ''),
+    ('noto-serif-sc', 'Noto Serif SC Variable', '200 900', 'sc-title', 800, 'fraunces', '0123456789+=×−'),
+]
 HAN = re.compile('[\u2018-\u201d\u2026\u3000-\u303f\u3400-\u9fff\uff00-\uffef]')
 strip = lambda s: re.sub(r'(?m)(^|\s)//.*$', '', re.sub(r'/\*[\s\S]*?\*/', '', s))
 files = [f for f in glob.glob('src/i18n/*.ts*') + glob.glob('src/ui/*.ts*')]
@@ -37,44 +44,54 @@ def subset(font, codes):
 
 
 read = lambda f: open(f, encoding='utf8').read().replace('\n', ' ')
-faces = [(n, list(ranges(r))) for n, r in re.findall(r'files/([\w-]+\.woff2).*?unicode-range: ([^;]+);', read(DIR + 'index.css'))]
+FACE = "@font-face{font-family:'%s';font-style:normal;font-display:swap;font-weight:%s;src:url(%s) format('woff2-variations');unicode-range:%s}\n"
+NOTE = '/* tools/font.py 生成，不手改：%s */\n'
 
-# 每块里只留要用的字，再把各块拼到第一块里
-where = {}
-for c in want:
+
+def build(pkg, family, weights, out, fixed, latin, extra):
+    """每块里只留要用的字，拼成一份小字体；返回它的 @font-face 和其余各块的"""
+    d = PKG + pkg + '/'
+    faces = [(n, list(ranges(r))) for n, r in re.findall(r'files/([\w-]+\.woff2).*?unicode-range: ([^;]+);', read(d + 'index.css'))]
+    where = {}
+    for c in want + list(extra):
+        for n, r in faces:
+            if any(a <= ord(c) <= b for a, b in r): where.setdefault(n, []).append(ord(c)); break
+    base, order, cmap = None, ['.notdef'], {}
+    for n, codes in where.items():
+        f = TTFont(d + 'files/' + n); subset(f, codes); names = f.getBestCmap()
+        if base is None:
+            base = f
+            glyphs, deltas, widths = {'.notdef': f['glyf'].glyphs['.notdef']}, {'.notdef': f['gvar'].variations.get('.notdef', [])}, {'.notdef': f['hmtx'].metrics.get('.notdef', [])}
+        for c in codes:
+            g = names.get(c)
+            if not g: print('没有这个字', chr(c)); continue
+            k = f'u{c:04X}'; gl = f['glyf'][g]; gl.expand(f['glyf']); assert not gl.isComposite()
+            glyphs[k], deltas[k], widths[k] = gl, f['gvar'].variations.get(g, []), f['hmtx'].metrics[g]; order.append(k); cmap[c] = k
+    base.setGlyphOrder(order)
+    base['glyf'].glyphs, base['gvar'].variations, base['hmtx'].metrics = glyphs, deltas, widths
+    base['glyf'].glyphOrder = order; base['glyf']._reverseGlyphOrder = {}
+    base['maxp'].numGlyphs = len(order); base['post'].formatType = 3.0
+    for t in ('GSUB', 'GPOS', 'GDEF'):
+        if t in base: del base[t]
+    for t in base['cmap'].tables: t.cmap = {k: v for k, v in cmap.items() if k < 0x10000 or t.format == 12}
+    if fixed: base = instantiateVariableFont(base, {'wght': fixed})
+    base.flavor = 'woff2'; base.save(f'{OUT}{out}.woff2')
+    print(out, len(cmap), '个字', os.path.getsize(f'{OUT}{out}.woff2') // 1024, 'KB')
+    # 旧块照样按需取，但剔掉小字体里已有的字；英文也剔掉，交给配它的英文字体，免得它没到时白下中文块里的英文
+    gone = set(cmap) | {c for m in re.findall(r'unicode-range: ([^;]+);', read(PKG + latin + '/index.css')) for a, b in ranges(m) for c in range(a, b + 1)}
+    rest = ''
     for n, r in faces:
-        if any(a <= ord(c) <= b for a, b in r): where.setdefault(n, []).append(ord(c)); break
-base, got = None, []
-for n, codes in where.items():
-    f = TTFont(DIR + 'files/' + n); subset(f, codes); names = f.getBestCmap()
-    if base is None:
-        base = f; order, cmap = ['.notdef'], {}
-        glyphs, deltas, widths = ({'.notdef': f[t].glyphs['.notdef'] if t == 'glyf' else getattr(f[t], a).get('.notdef', [])} for t, a in (('glyf', ''), ('gvar', 'variations'), ('hmtx', 'metrics')))
-    for c in codes:
-        g = names.get(c)
-        if not g: print('没有这个字', chr(c)); continue
-        k = f'u{c:04X}'; gl = f['glyf'][g]; gl.expand(f['glyf']); assert not gl.isComposite()
-        glyphs[k], deltas[k], widths[k] = gl, f['gvar'].variations.get(g, []), f['hmtx'].metrics[g]; order.append(k); cmap[c] = k
-base.setGlyphOrder(order)
-base['glyf'].glyphs, base['gvar'].variations, base['hmtx'].metrics = glyphs, deltas, widths
-base['glyf'].glyphOrder = order; base['glyf']._reverseGlyphOrder = {}
-base['maxp'].numGlyphs = len(order); base['post'].formatType = 3.0
-for t in ('GSUB', 'GPOS', 'GDEF'):
-    if t in base: del base[t]
-for t in base['cmap'].tables: t.cmap = {k: v for k, v in cmap.items() if k < 0x10000 or t.format == 12}
-base.flavor = 'woff2'; base.save(OUT + 'sc-ui.woff2')
-print('界面', len(cmap), '个字', os.path.getsize(OUT + 'sc-ui.woff2') // 1024, 'KB')
+        left = {c for a, b in r for c in range(a, b + 1)} - gone
+        if left: rest += FACE % (family, weights, f'@fontsource-variable/{pkg}/files/{n}', span(left))
+    ui = FACE % (family, weights, f'./{out}.woff2', span(set(cmap) - set(map(ord, extra))))
+    # Fraunces 的数字太花，跟汉字不搭：数字单立一个名字排在它前面，用的还是这份文件
+    if extra: ui += FACE % ('Title Num', weights, f'./{out}.woff2', span(map(ord, extra)))
+    return ui, rest
 
-# 旧块照样按需取，但剔掉小字体里已有的字；英文也剔掉，交给 Geist，免得它没到时白下中文块里的英文
-geist = read('node_modules/' + GEIST + 'index.css')
-gone = set(cmap) | {c for m in re.findall(r'unicode-range: ([^;]+);', geist) for a, b in ranges(m) for c in range(a, b + 1)}
-FACE = "@font-face{font-family:'Noto Sans SC Variable';font-style:normal;font-display:swap;font-weight:100 900;src:url(%s) format('woff2-variations');unicode-range:%s}\n"
-sheet = '/* tools/font.py 生成，不手改：代替 @fontsource-variable/noto-sans-sc/index.css。界面的字在 sc-ui.woff2 里，其余按需取 */\n'
-for n, r in faces:
-    left = {c for a, b in r for c in range(a, b + 1)} - gone
-    if left: sheet += FACE % ('@fontsource-variable/noto-sans-sc/files/' + n, span(left))
-sheet += FACE % ('./sc-ui.woff2', span(cmap))
-open(OUT + 'sc.css', 'w', encoding='utf8').write(sheet)
+
+ui, rest = zip(*(build(*s) for s in SETS))
+open(OUT + 'sc.css', 'w', encoding='utf8').write(NOTE % '界面文案用到的字' + ''.join(ui))
+open(OUT + 'sc-rest.css', 'w', encoding='utf8').write(NOTE % '其余的字，用到哪块取哪块' + ''.join(rest))
 
 # 牌面点数：定死字宽字重，只要几十个字形
 f = TTFont('node_modules/@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2')

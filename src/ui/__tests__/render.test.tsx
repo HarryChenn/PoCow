@@ -19,6 +19,7 @@ import {
   doStepAway,
   GameState,
 } from '../../engine/game';
+import { evaluateHand } from '../../engine/scoring';
 
 // 纯 node 环境（无 jsdom）：只需补一个 localStorage，effect 在 SSR 下不执行
 const store = new Map<string, string>();
@@ -157,6 +158,23 @@ describe('整屏渲染双语快照', () => {
       expect(out).not.toMatch(/(eval|detail|showdown|rules)\.[a-zA-Z]/);
       if (lang === 'en') expect(out).not.toMatch(/[一-鿿]/);
     }
+  });
+
+  it('本局明细：两家都是对子，写明凭什么一家赢；没打平的不写', () => {
+    const g = toShowdown();
+    const card = (rank: number, suit: 'S' | 'H' | 'D' | 'C') => ({ id: `${rank}${suit}`, rank, suit });
+    const hands = [
+      [card(13, 'S'), card(4, 'S'), card(6, 'H'), card(2, 'S'), card(2, 'H')],
+      [card(13, 'H'), card(4, 'D'), card(6, 'C'), card(3, 'S'), card(3, 'H')],
+      [card(1, 'S'), card(3, 'D'), card(5, 'D'), card(7, 'C'), card(9, 'H')],
+    ];
+    g.players.forEach((p, i) => (p.hand = hands[i]));
+    g.result = { ...g.result!, evals: hands.map((h) => evaluateHand(h)), winners: [1] };
+    setLang('zh');
+    const rows = html(<ResultPanel state={g} myId={0} onClose={noop} />).split('<li').slice(1);
+    expect(rows[0]).toContain('打平，再比整手 5 张：<strong>一对 2</strong>');
+    expect(rows[1]).toContain('打平，再比整手 5 张：<strong>一对 3</strong>');
+    expect(rows[2]).not.toContain('打平');
   });
 
   it('牌面：数字牌几点就几颗点子，对角各一个牌角；王没有花色', () => {

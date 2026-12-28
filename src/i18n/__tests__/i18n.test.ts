@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { en, zh } from '../dict';
 import { translate } from '../index';
-import { detailText, fmtNum, labelText } from '../format';
+import { detailText, fmtNum, labelText, tieText } from '../format';
 import { evaluateHand } from '../../engine/scoring';
 import { Card, JOKER_RANK, Suit } from '../../engine/cards';
 
@@ -94,6 +94,24 @@ describe('结构化数据按语言渲染', () => {
     expect(ev.payout).toBe(3);
     expect(detailText(t('zh'), ev.detail)).toBe('牌力 0 · 若胜按 1 × 倍率 3（王炸）= 3 分结算');
     expect(detailText(t('en'), ev.detail)).toBe('Power 0 · wins pay 1 × Mult 3 (Joker Bomb) = 3 pts');
+  });
+
+  it('打平后的整手牌：说到分出高下为止', () => {
+    const say = (lang: 'en' | 'zh', value: number[], depth: number) =>
+      tieText(t(lang), { value, depth });
+    expect(say('zh', [1, 3, 13, 6, 4], 1)).toBe('一对 3');
+    expect(say('en', [1, 3, 13, 6, 4], 1)).toBe('pair of 3s');
+    expect(say('zh', [1, 3, 13, 9, 4], 3)).toBe('一对 3，单张 K、9');
+    expect(say('en', [1, 3, 13, 9, 4], 3)).toBe('pair of 3s, then K, 9');
+    expect(say('zh', [2, 15, 2, 14], 2)).toBe('两对，王 和 2');
+    expect(say('zh', [2, 15, 2, 14], 3)).toBe('两对，王 和 2，单张 A');
+    expect(say('zh', [0, 14, 12, 9, 7, 2], 0)).toBe('没有对子');
+    expect(say('zh', [0, 14, 12, 9, 7, 2], 1)).toBe('没有对子，单张 A');
+    expect(say('zh', [4, 15], 1)).toBe('顺子到 王');
+    expect(say('en', [8, 9], 1)).toBe('straight flush to 9');
+    expect(say('zh', [6, 9, 5], 1)).toBe('三张 9 带一对 5');
+    // 九类都有名字
+    for (let k = 0; k <= 8; k++) expect(say('en', [k, 9, 5, 3], 0)).not.toContain('whole.');
   });
 
   it('王炸叠底牌倍率：同花 ×2 × 王炸 ×3 = ×6', () => {
