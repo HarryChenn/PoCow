@@ -37,3 +37,18 @@ jobs:
           path: dist
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # As soon as the site is live, refresh its screenshot in the profile README (HarryChenn/HarryChenn).
+  # PROFILE_TOKEN may only run Actions in that repository; without it this step is skipped.
+  profile:
+    name: Refresh profile preview
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions: {}
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.PROFILE_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "::warning::PROFILE_TOKEN is not set, so the profile preview was not refreshed"; exit 0; fi
+          gh api -X POST repos/HarryChenn/HarryChenn/actions/workflows/previews.yml/dispatches -f ref=main
