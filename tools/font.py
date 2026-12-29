@@ -1,6 +1,7 @@
 """切字体，产物都不手改：
-  src/fonts/sc.css、sc-ui.woff2、sc-title.woff2
-                                 两套中文：思源黑体写正文、按钮，思源宋体写标题和桌上的话；只有界面文案用到的汉字
+  src/fonts/sc.css、sc-ui.woff2、sc-title.woff2、sc-say.woff2
+                                 三套中文，只有界面文案用到的汉字：思源黑体写正文、按钮，思源宋体写标题，
+                                 得意黑写桌上的话
   src/fonts/sc-rest.css          别的字（玩家昵称）按需取原来那一百块。光这些规则就上百 KB，页面出来以后再加载
   src/fonts/face.woff2           牌面点数用的 Archivo，只有大写字母、数字和 ×（房间码也印在牌面上）
 原来的中文字体按字频切成一百块，界面几百个字散在二十来块里，首屏要多下半兆。
@@ -89,7 +90,25 @@ def build(pkg, family, weights, out, fixed, latin, extra):
     return ui, rest
 
 
-ui, rest = zip(*(build(*s) for s in SETS))
+def build_say():
+    """得意黑只有一档粗细，整份在一个包里，按字频切好的几十块在另一个包里"""
+    whole, sliced = 'node_modules/@fontsource/smiley-sans/files/smiley-sans-%s-400-italic.woff2', '@chinese-fonts/dyh/dist/SmileySans-Oblique/'
+    f = TTFont(whole % 'chinese-simplified'); subset(f, map(ord, want)); have = set(f.getBestCmap())
+    # 许可证要求改过的字体不能再叫原来的名字
+    for n in f['name'].names: n.string = str(n).replace('Smiley Sans', 'PoCow Say').replace('SmileySans', 'PoCowSay')
+    f.flavor = 'woff2'; f.save(OUT + 'sc-say.woff2'); print('sc-say', len(have), '个字', os.path.getsize(OUT + 'sc-say.woff2') // 1024, 'KB')
+    latin = {c for m in re.findall(r'latin-400-italic\.woff2\) format\(.*?\);\s*unicode-range: ([^;]+);', read('node_modules/@fontsource/smiley-sans/400-italic.css')) for a, b in ranges(m) for c in range(a, b + 1)}
+    # 这套字又窄又小，整体放大一点，和别的字换着用时不用另调字号
+    name, any_weight = 'Smiley Sans', '100 900;size-adjust:116%'
+    ui = FACE % (name, any_weight, './sc-say.woff2', span(have - latin)) + FACE % (name, any_weight, (whole % 'latin').removeprefix('node_modules/'), span(latin))
+    rest = ''
+    for file, r in re.findall(r'url\("\./([\w]+\.woff2)"\).*?unicode-range:([^;}]+)', read('node_modules/' + sliced + 'result.css')):
+        left = {c for a, b in ranges(r) for c in range(a, b + 1)} - have - latin
+        if left: rest += FACE % (name, any_weight, sliced + file, span(left))
+    return ui, rest
+
+
+ui, rest = zip(*(build(*s) for s in SETS), build_say())
 open(OUT + 'sc.css', 'w', encoding='utf8').write(NOTE % '界面文案用到的字' + ''.join(ui))
 open(OUT + 'sc-rest.css', 'w', encoding='utf8').write(NOTE % '其余的字，用到哪块取哪块' + ''.join(rest))
 

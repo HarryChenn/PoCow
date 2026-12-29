@@ -2,12 +2,16 @@
 
 /* ---------- 发牌（毫秒） ---------- */
 
+/** 先把桌子摆好、画完，再动手发，免得头几张赶在搭桌子的当口，一卡一卡的 */
+export const DEAL_LEAD = 280;
 /** 一张牌从牌堆滑到手里 */
 export const DEAL_MS = 360;
 /** 相邻两张隔多久；人多就快一点，八个人也不到两秒 */
-export const dealStep = (players: number) => Math.min(62, 1500 / (players * 5));
+const dealStep = (players: number) => Math.min(62, 1500 / (players * 5));
+/** 第 k 张什么时候出手 */
+export const dealAt = (players: number, k: number) => DEAL_LEAD + k * dealStep(players);
 /** 发完一轮要多久 */
-export const dealTime = (players: number) => players * 5 * dealStep(players) + DEAL_MS;
+export const dealTime = (players: number) => dealAt(players, players * 5) + DEAL_MS;
 
 /* ---------- 摊牌（秒）：逐家亮牌，每家内部逐张翻，最后揭晓赢家 ---------- */
 

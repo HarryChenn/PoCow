@@ -10,7 +10,8 @@
  * 牌桌自己的部分：
  * - 绿绒、木边、奶牛斑牌背、筹码。绒面上写白字，出现在首页、大厅、牌局和规则示意里。
  * - 牌永远像握在手里、摊在桌上：成扇形、叠着放、有正反面，换牌发牌都看得见它飞过去。
- * - 标题和桌上的话用老式扑克那种粗衬线（--title），按钮、数字和小字用和 Vinyl 一样的黑体。
+ * - 标题用老式扑克那种粗衬线（--title）。桌上的话——对话框连同里面的按钮、名字、牌型、「换牌」——
+ *   一律用得意黑（--say），窄、有力、微微斜着，像有人在说话。别的按钮、数字和小字用和 Vinyl 一样的黑体。
  * - 桌上只有手牌上方那一块会说话：黑底金线，像牌背；一次一句，字要大，别处不冒字。
  * - 深色是屋里关了灯：墙、按钮和面板暗下去，桌上的牌和白胶囊还亮着。颜色都是 :root 里的变量，成对定。
  * - 金色只留给选中的牌、刚到手的牌和这一局的赢家；红色只印在牌和筹码上。
@@ -64,6 +65,7 @@
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --edge: clamp(1.25rem, 4vw, 3.5rem);
   --title: 'Title Num', 'Fraunces Variable', 'Noto Serif SC Variable', 'Noto Serif SC', 'Songti SC', serif;
+  --say: 'Smiley Sans', 'Noto Sans SC Variable', 'Noto Sans SC', 'PingFang SC', sans-serif;
   --text: 'Geist Variable', 'Noto Sans SC Variable', 'Noto Sans SC', 'PingFang SC',
     'Microsoft YaHei', sans-serif;
   color-scheme: light;
@@ -164,20 +166,29 @@ b {
   font-weight: 600;
 }
 
-/* 老式扑克的粗衬线：标题、桌上的话、名字和牌型。按钮、数字和小字还是黑体 */
+/* 老式扑克的粗衬线：标题，和纸面上的名字、牌型。按钮、数字和小字还是黑体 */
 h1,
 h2,
 h3,
-.prompt,
-.readout,
-.seat-eval,
-.seat-head strong,
 .players strong,
 .hands-name strong,
 .hands-eval strong,
 .ladder-name b {
   font-family: var(--title);
   font-weight: 700;
+}
+
+/* 桌上的话。得意黑只有一档粗细，这里的字重是给它没有的字（少见的昵称）用的 */
+.dock,
+.sheet,
+.sheet h2,
+.swap,
+.readout,
+.seat-eval,
+.seat-status,
+.seat-head strong {
+  font-family: var(--say);
+  font-weight: 600;
 }
 
 :focus-visible {
@@ -594,7 +605,6 @@ h3,
 
 .card-back {
   background: url('./art/back.svg') center / 100% 100% var(--card);
-  background-blend-mode: multiply;
 }
 
 /* 牌小了就只留牌角，点数放大，中间换成一枚大花色 */
@@ -687,11 +697,6 @@ h3,
   left: 0;
   z-index: 5;
   pointer-events: none;
-}
-
-/* 还没轮到发的，先藏着 */
-.flight-deal {
-  visibility: hidden;
 }
 
 /* 正反两面叠放：0° 是牌背，180° 是牌面 */
@@ -810,13 +815,17 @@ h3,
   }
 }
 
-/* ---------- 桌子：木边包着绿绒面，边上印一圈白线 ---------- */
+/*
+ * ---------- 桌子：木边包着绿绒面，边上印一圈白线 ----------
+ * 绒和木纹的原稿是 tools/art 里的 svg，纹路现算很慢，桌面每重画一块都要算一遍，
+ * 所以在浏览器里画好存成了 webp：felt 是 160 见方、两倍精度，wood 是原大。
+ */
 .felt {
   --rim: 16px;
   position: absolute;
   background:
     linear-gradient(var(--wood-shade), var(--wood-shade)),
-    url('./art/wood.svg') #9a6b40;
+    url('./art/wood.webp') #9a6b40;
   box-shadow: 0 10px 40px -8px #0008;
 }
 
@@ -830,7 +839,7 @@ h3,
 
 .felt::before {
   background:
-    url('./art/felt.svg'),
+    url('./art/felt.webp') 0 0 / 160px,
     radial-gradient(90% 75% at 50% 45%, var(--felt));
   box-shadow:
     inset 0 0 0 1px #0006,
@@ -1220,6 +1229,8 @@ h3,
 .table-screen .felt {
   inset: 24px -20vw -30vh;
   z-index: -1;
+  /* 单独一层：上面的牌怎么动，这么大一张桌面都不用跟着重画 */
+  will-change: transform;
   border-radius: 50% 50% 0 0 / 36vh 36vh 0 0;
 }
 
@@ -1721,16 +1732,14 @@ h3,
 }
 
 .prompt {
-  font-size: 1.55rem;
+  font-size: 1.7rem;
   line-height: 1.35;
   text-wrap: balance;
 }
 
 .prompt small {
   color: var(--soft);
-  font-family: var(--text);
   font-size: 1.05rem;
-  font-weight: 500;
 }
 
 .prompt-wait {
@@ -2025,7 +2034,7 @@ h3,
   padding: 0.4rem 1rem 1.1rem;
   border-radius: 16px;
   background:
-    url('./art/felt.svg'),
+    url('./art/felt.webp') 0 0 / 160px,
     radial-gradient(var(--felt-small));
   container-type: inline-size;
 }
@@ -2183,7 +2192,7 @@ h3,
   margin: 0.6rem 0 0.9rem;
   border-radius: 16px;
   background:
-    url('./art/felt.svg'),
+    url('./art/felt.webp') 0 0 / 160px,
     radial-gradient(var(--felt-small));
 }
 
@@ -2289,7 +2298,7 @@ h3,
   }
 
   .prompt {
-    font-size: 1.8rem;
+    font-size: 2rem;
   }
 
   .prompt small {
@@ -2530,7 +2539,7 @@ h3,
   }
 
   .prompt {
-    font-size: 1.4rem;
+    font-size: 1.5rem;
   }
 
   /* 面板从底下升起来 */

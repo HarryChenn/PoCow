@@ -2,7 +2,7 @@ import { CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'rea
 import { Card } from '../engine/cards';
 import { GameStateLike } from '../engine/game';
 import { CardView } from './CardView';
-import { DEAL_MS, dealStep } from './timing';
+import { DEAL_MS, dealAt } from './timing';
 
 const FLIGHT_MS = 720;
 /** 与牌堆换牌：弃牌先走，摸的牌稍后跟上 */
@@ -29,7 +29,7 @@ interface Flight {
   delay: number;
   /** 落点牌位：落地前那里空着 */
   slot?: string;
-  /** 开局发牌：贴着桌面滑过去，不走弧线 */
+  /** 开局发牌：贴着桌面滑过去，不走弧线；落地后留在原处，等全部发完一起换成真牌 */
   deal?: boolean;
   /** 与本人有关的牌才知道牌面：送出时翻成背面，到手时翻开 */
   front?: Card;
@@ -103,7 +103,10 @@ export function useSwapMotion(state: GameStateLike, myId: number, stageSeat: num
     setTimeout(() => setFreshIds((f) => f.filter((x) => x !== id)), FRESH_MS);
   };
 
-  /** 从自己开始，一人一张，转五圈 */
+  /**
+   * 从自己开始，一人一张，转五圈。
+   * 中途不碰 React 也不重画桌面，全交给浏览器的合成线程，八个人四十张也不卡。
+   */
   const deal = (): Flight[] => {
     const deck = spotOf('deck');
     const n = state.players.length;
@@ -114,7 +117,7 @@ export function useSwapMotion(state: GameStateLike, myId: number, stageSeat: num
       const slot = slotKey(seat, index);
       const to = spotOf(slot);
       if (!to) return null;
-      const f: Flight = { key: seq.current++, from: deck, to, slot, delay: k * dealStep(n), deal: true };
+      const f: Flight = { key: seq.current++, from: deck, to, slot, delay: dealAt(n, k), deal: true };
       return seat === myId ? { ...f, front: hand[index], turn: 'up' } : f;
     }).filter((f) => f !== null);
   };
@@ -194,7 +197,7 @@ export function useSwapMotion(state: GameStateLike, myId: number, stageSeat: num
   }, [state]);
 
   const land = (f: Flight) => {
-    setFlights((all) => all.filter((x) => x.key !== f.key));
+    setFlights((all) => all.filter((x) => (f.deal ? !x.deal : x.key !== f.key)));
     if (f.turn === 'up' && f.front && !f.deal) markFresh(f.front.id);
   };
 
@@ -208,12 +211,19 @@ export function useSwapMotion(state: GameStateLike, myId: number, stageSeat: num
     inAir: (seat: number, index: number) => flights.some((f) => f.slot === slotKey(seat, index)),
     /** 该座位还有牌在路上 */
     seatInAir: (seat: number) => flights.some((f) => f.slot?.startsWith(`${seat}:`)),
-    flightLayer: flights.map((f) => <FlightCard key={f.key} flight={f} onLand={land} />),
+    flightLayer: flights.map((f) => (
+      <FlightCard
+        key={f.key}
+        flight={f}
+        // 发牌只等最后一张
+        onLand={f.deal && flights.some((x) => x.deal && x.delay > f.delay) ? undefined : land}
+      />
+    )),
   };
 }
 
 /** 沿弧线飞行的一张牌：往返两张各弯向一侧，不会撞在一起 */
-function FlightCard({ flight, onLand }: { flight: Flight; onLand: (f: Flight) => void }) {
+function FlightCard({ flight, onLand }: { flight: Flight; onLand?: (f: Flight) => void }) {
   const path = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const { from, to, delay, front, turn, deal } = flight;
@@ -225,8 +235,8 @@ function FlightCard({ flight, onLand }: { flight: Flight; onLand: (f: Flight) =>
     const dy = to.y - from.y;
     const dist = Math.hypot(dx, dy) || 1;
     const bend = deal ? 0 : Math.min(80, Math.max(26, dist * 0.16)) / dist;
-    // 发出去的牌边滑边转半圈多一点
-    const spin = deal ? to.r - 200 : from.r;
+    // 发出去的牌边滑边转半圈；牌背转半圈是一样的，起手时和牌堆对得上
+    const spin = deal ? from.r - 180 : from.r;
     // 整条路径只用一条缓动曲线，中途不减速
     const frames = Array.from({ length: 21 }, (_, i) => {
       const p = i / 20;
@@ -236,18 +246,18 @@ function FlightCard({ flight, onLand }: { flight: Flight; onLand: (f: Flight) =>
       const scale = ((from.w + (to.w - from.w) * p) / width) * (1 + 0.08 * arc);
       const r = spin + (to.r - spin) * p;
       return {
-        visibility: 'visible',
-        transform: `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${r}deg) scale(${scale})`,
+        // 没轮到的先不露面，看着就还在牌堆里。用透明度，浏览器会提前把牌画好，出手时不用现画
+        opacity: deal && i === 0 ? 0 : 1,
+        transform: `translate(${x - width / 2}px, ${y - width * 0.7}px) rotate(${r}deg) scale(${scale})`,
       };
     });
     const fly = path.current!.animate(frames, {
       duration: ms,
       delay,
       easing: deal ? 'cubic-bezier(0.2, 0.7, 0.3, 1)' : 'cubic-bezier(0.45, 0.05, 0.2, 1)',
-      // 发牌时没轮到的牌先不露面，看着就还在牌堆里
-      fill: deal ? 'forwards' : 'both',
+      fill: 'both',
     });
-    fly.onfinish = () => onLand(flight);
+    fly.onfinish = () => onLand?.(flight);
 
     const flip =
       turn &&
@@ -270,8 +280,9 @@ function FlightCard({ flight, onLand }: { flight: Flight; onLand: (f: Flight) =>
   }, []);
 
   return (
-    <div ref={path} className={deal ? 'flight flight-deal' : 'flight'} style={{ '--cw': `${width}px` } as CSSProperties}>
-      <div ref={body} className="two-sided">
+    <div ref={path} className="flight" style={{ '--cw': `${width}px` } as CSSProperties}>
+      {/* 只见牌背的不用做两面 */}
+      <div ref={body} className={front && 'two-sided'}>
         <CardView hidden />
         {front && <CardView card={front} />}
       </div>

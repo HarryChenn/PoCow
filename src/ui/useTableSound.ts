@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { GameStateLike } from '../engine/game';
 import { ask, chips, flip, knock, slide } from './sound';
-import { cardAt, dealStep, winnerAt } from './timing';
+import { cardAt, dealAt, winnerAt } from './timing';
 
 /** 桌上发生了什么就响什么，由战报驱动；自己的动作响一点，别人的轻一点 */
 export function useTableSound(state: GameStateLike, myId: number) {
@@ -19,7 +19,7 @@ export function useTableSound(state: GameStateLike, myId: number) {
       const mine = e.seat === myId || e.seat2 === myId;
       const volume = mine ? 1 : 0.45;
       if (e.kind === 'round') {
-        for (let i = 0; i < n * 5; i++) slide((i * dealStep(n)) / 1000, 0.7);
+        for (let i = 0; i < n * 5; i++) slide(dealAt(n, i) / 1000, 0.7);
       } else if (e.kind === 'swap' || e.kind === 'deckSwap') {
         slide(0, volume);
         slide(0.14, volume);

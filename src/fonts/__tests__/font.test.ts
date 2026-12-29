@@ -15,7 +15,7 @@ function covered(file: string): Set<number> {
   return out;
 }
 
-it.each(['./sc-ui.woff2', './sc-title.woff2'])('界面文案的字都在 %s 里；漏了就重跑 python3 tools/font.py', (file) => {
+it.each(['./sc-ui.woff2', './sc-title.woff2', './sc-say.woff2'])('界面文案的字都在 %s 里；漏了就重跑 python3 tools/font.py', (file) => {
   const have = covered(file);
   const text = Object.values(zh).join('');
   const lost = [...new Set(text.match(/[㐀-鿿]/g))].filter((c) => !have.has(c.codePointAt(0)!));
