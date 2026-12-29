@@ -13,6 +13,7 @@
  * - 标题用老式扑克那种粗衬线（--title）。桌上的话——对话框连同里面的按钮、名字、牌型、「换牌」——
  *   一律用得意黑（--say），窄、有力、微微斜着，像有人在说话。别的按钮、数字和小字用和 Vinyl 一样的黑体。
  * - 桌上只有手牌上方那一块会说话：黑底金线，像牌背；一次一句，字要大，别处不冒字。
+ *   拦住你问要不要离开的弹窗正相反，是奶白的牌面，两样东西不能长得像。
  * - 深色是屋里关了灯：墙、按钮和面板暗下去，桌上的牌和白胶囊还亮着。颜色都是 :root 里的变量，成对定。
  * - 金色只留给选中的牌、刚到手的牌和这一局的赢家；红色只印在牌和筹码上。
  */
@@ -1678,8 +1679,7 @@ h3,
  * 桌上只有这一块会说话，一次一件事，大小位置都不变，眼睛不用到处找。
  * 样子照着牌背：黑底、里面一圈金线。白的胶囊能点，和桌上的「换牌」一样。
  */
-.dock,
-.sheet {
+.dock {
   --soft: #cbc3b0;
   position: relative;
   border-radius: 14px;
@@ -1688,8 +1688,7 @@ h3,
   color: #fffdf8;
 }
 
-.dock::before,
-.sheet::before {
+.dock::before {
   content: '';
   position: absolute;
   inset: 5px;
@@ -1746,14 +1745,12 @@ h3,
   color: var(--soft);
 }
 
-.dock .pill,
-.sheet .pill {
+.dock .pill {
   background: var(--card);
   color: var(--print);
 }
 
-.dock .pill:hover:not(:disabled),
-.sheet .pill:hover {
+.dock .pill:hover:not(:disabled) {
   background: var(--chalk-hover);
 }
 
@@ -1770,13 +1767,8 @@ h3,
   box-shadow: inset 0 0 0 2px #fffdf8;
 }
 
-.dock :focus-visible,
-.sheet :focus-visible {
+.dock :focus-visible {
   outline-color: #fffdf8;
-}
-
-.sheet .text:hover {
-  color: #fffdf8;
 }
 
 /* 有人来问你：跳一下 */
@@ -1844,30 +1836,79 @@ h3,
   display: grid;
   place-items: center;
   padding: 1rem;
-  background: #04140d80;
-  animation: fade 0.2s ease-out;
+  background: #04140dbf;
+  /* 不用 fade：它开头是藏着的，藏着的按钮拿不到键盘焦点 */
+  animation: appear 0.2s ease-out;
 }
 
-/* 样子和桌上说话的那块一样，见 .dock */
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/*
+ * 要不要离开：这不是桌上在说话，得一眼分得开。
+ * 对话框是牌背，这块就是翻过来的牌面，奶白底黑字；它出来时对话框先收起来。深色里也是亮的。
+ */
 .sheet {
-  width: min(24rem, 100%);
-  padding: 1.6rem 1.8rem;
+  width: min(25rem, 100%);
+  padding: 2rem 1.8rem 1.8rem;
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: 0 30px 80px -20px #000;
+  color: var(--print);
   text-align: center;
+  animation: rise 0.25s var(--ease);
+}
+
+.table-screen:has(.sheet) .dock {
+  opacity: 0;
 }
 
 .sheet h2 {
-  font-size: 1.45rem;
+  font-size: 1.9rem;
 }
 
 .sheet p {
-  margin: 0.3rem 0 1.2rem;
-  color: var(--soft);
+  margin: 0.4rem 0 1.6rem;
+  color: #5c574b;
+  font-family: var(--text);
+  font-size: 1.05rem;
+  font-weight: 400;
   text-wrap: balance;
 }
 
 .sheet .row {
-  justify-content: center;
-  gap: 1.2rem;
+  flex-wrap: nowrap;
+  gap: 0.7rem;
+}
+
+.sheet .pill {
+  flex: 1;
+  min-height: 50px;
+  padding-inline: 0.8rem;
+  background: var(--print);
+  color: var(--card);
+  font-size: 1.1rem;
+}
+
+.sheet .pill:hover {
+  background: #333;
+}
+
+.sheet .light {
+  background: #0000;
+  box-shadow: inset 0 0 0 1.5px #11111133;
+  color: var(--print);
+}
+
+.sheet .light:hover {
+  background: #11111112;
+}
+
+.sheet :focus-visible {
+  outline-color: var(--print);
 }
 
 /* 侧边面板：浮在右边，下面照样能玩 */

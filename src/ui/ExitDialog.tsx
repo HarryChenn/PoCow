@@ -30,7 +30,7 @@ export function ExitDialog({ note, exitLabel, stayLabel, onExit, onClose }: Prop
           <button className="pill" autoFocus onClick={onClose}>
             {stayLabel}
           </button>
-          <button className="text" onClick={onExit}>
+          <button className="pill light" onClick={onExit}>
             {exitLabel}
           </button>
         </div>
