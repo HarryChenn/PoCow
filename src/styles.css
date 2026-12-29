@@ -2,7 +2,7 @@
  * 和 Vinyl_Player_Simulator 是同一个人做的，看着是一家，但这里是牌桌。
  *
  * 一家人的部分：
- * - 白底、近黑的字、几乎不用边框；分组靠留白，标题大而紧，说明用灰字。
+ * - 白底、近黑的字（深色时反过来）、几乎不用边框；分组靠留白，标题大而紧，说明用灰字。
  * - Geist 配思源黑体。Archivo 只印在牌面上（那边只印在封面和标芯上）。
  * - 主要操作是黑色圆键或黑胶囊；次要的是图标、白胶囊或灰字。图标一律 lucide。
  * - 场景是真东西：那边是唱机和木柜，这边是木边绿绒的牌桌，按钮都浮在上面。
@@ -12,6 +12,7 @@
  * - 牌永远像握在手里、摊在桌上：成扇形、叠着放、有正反面，换牌发牌都看得见它飞过去。
  * - 标题和桌上的话用老式扑克那种粗衬线（--title），按钮、数字和小字用和 Vinyl 一样的黑体。
  * - 桌上只有手牌上方那一块会说话：黑底金线，像牌背；一次一句，字要大，别处不冒字。
+ * - 深色是屋里关了灯：墙、按钮和面板暗下去，桌上的牌和白胶囊还亮着。颜色都是 :root 里的变量，成对定。
  * - 金色只留给选中的牌、刚到手的牌和这一局的赢家；红色只印在牌和筹码上。
  */
 @font-face {
@@ -22,18 +23,46 @@
 }
 
 :root {
+  /* 纸和字 */
   --bg: #fff;
   --ink: #111;
+  --on-ink: #fff;
+  --ink-hover: #333;
+  --body: #4a4a47;
   --soft: #737370;
-  --line: #e9e9e7;
+  --soft-fill: #686865;
+  --hint: #a5a5a1;
   --fill: #f5f5f3;
+  --fill-hover: #ebebe8;
+  --press: #0000000d;
+  --knob: #fff;
+  --bad: #b3260b;
+  /* 浮在桌上的 */
+  --paper: #fff;
+  --glass: #fffffff2;
+  --glass-hover: #fff;
+  --win: #faf3df;
+  --float: 0 8px 30px -14px #0006;
+  --lift: 0 30px 80px -30px #000c;
+  /* 屋子和桌子 */
+  --wall: linear-gradient(#e9e4da, #cfc8ba);
+  --wood-shade: #0000;
+  --felt: #27704f, #1b5139 60%, #103626;
+  --felt-small: #27704f, #17452f;
+  /* 桌上的牌和白胶囊：灯暗了也还是白的，只是没那么刺眼。上面一律写 --print */
+  --card: #fffdf8;
+  --chalk: #fff;
+  --chalk-hover: #e9e3d3;
+  --print: #111;
+  --joker-edge: #0000;
+  /* 标志那枚筹码，印在纸上时 */
+  --mark: #111;
+  --mark-spot: #fff;
+  --mark-cow: #fff;
   --red: #d5401f;
   --gold: #f3c65a;
-  --glass: #fffffff2;
-  --float: 0 8px 30px -14px #0006;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --edge: clamp(1.25rem, 4vw, 3.5rem);
-  --cow-bg: #111;
   --title: 'Title Num', 'Fraunces Variable', 'Noto Serif SC Variable', 'Noto Serif SC', 'Songti SC', serif;
   --text: 'Geist Variable', 'Noto Sans SC Variable', 'Noto Sans SC', 'PingFang SC',
     'Microsoft YaHei', sans-serif;
@@ -44,6 +73,41 @@
   font-size: 15px;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+}
+
+/* 深色：屋里关了灯，只留牌桌上一盏。变的只有上面那些颜色，别处不写深色专用的规则 */
+:root[data-theme='dark'] {
+  --bg: #131312;
+  --ink: #f3f0e8;
+  --on-ink: #161615;
+  --ink-hover: #d8d4c8;
+  --body: #c3c0b7;
+  --soft: #a19e96;
+  --soft-fill: #adaaa1;
+  --hint: #918e86;
+  --fill: #232321;
+  --fill-hover: #2e2e2b;
+  --press: #ffffff14;
+  --knob: #42413c;
+  --bad: #ff8c72;
+  --paper: #1d1d1b;
+  --glass: #1f1f1df2;
+  --glass-hover: #2e2e2b;
+  --win: #37301d;
+  --float: 0 0 0 1px #ffffff14, 0 8px 30px -14px #000c;
+  --lift: 0 0 0 1px #ffffff14, 0 30px 80px -30px #000;
+  --wall: linear-gradient(#211e19, #12100e);
+  --wood-shade: #0a060390;
+  --felt: #1d5b41, #0f3626 60%, #05140d;
+  --felt-small: #1d5b41, #0e3021;
+  --card: #f0ebdf;
+  --chalk: #f0ebdf;
+  --chalk-hover: #d9d2c1;
+  --joker-edge: #ffffff30;
+  --mark: #fffdf6;
+  --mark-spot: #d5401f;
+  --mark-cow: #111;
+  color-scheme: dark;
 }
 
 * {
@@ -145,7 +209,7 @@ h3,
 }
 
 .ic:disabled {
-  color: #0005;
+  opacity: 0.35;
 }
 
 .ic svg {
@@ -177,7 +241,7 @@ h3,
   height: 64px;
   border-radius: 50%;
   background: var(--ink);
-  color: #fff;
+  color: var(--on-ink);
   transition: transform 0.2s var(--ease);
 }
 
@@ -212,14 +276,14 @@ h3,
   padding: 0 1.3rem;
   border-radius: 99px;
   background: var(--ink);
-  color: #fff;
+  color: var(--on-ink);
   font-weight: 550;
   white-space: nowrap;
   transition: background 0.15s;
 }
 
 .pill:hover:not(:disabled) {
-  background: #333;
+  background: var(--ink-hover);
 }
 
 .pill svg,
@@ -239,7 +303,19 @@ h3,
 }
 
 .light:hover:not(:disabled) {
-  background: #ebebe8;
+  background: var(--fill-hover);
+}
+
+/* 落在绒面上的一律是白胶囊 */
+.practice .light,
+.tabletop .light {
+  background: var(--chalk);
+  color: var(--print);
+}
+
+.practice .light:hover:not(:disabled),
+.tabletop .light:hover:not(:disabled) {
+  background: var(--chalk-hover);
 }
 
 /* 灰字按钮 */
@@ -280,7 +356,7 @@ h3,
 }
 
 .seg button[aria-pressed='true'] {
-  background: #fff;
+  background: var(--knob);
   box-shadow: 0 1px 4px #0002;
   color: var(--ink);
   font-weight: 550;
@@ -290,7 +366,7 @@ h3,
 .seg,
 .tag,
 .field {
-  --soft: #686865;
+  --soft: var(--soft-fill);
 }
 
 /* 输入框：灰底，名字写在框里 */
@@ -328,7 +404,7 @@ h3,
 }
 
 .field input::placeholder {
-  color: #a5a5a1;
+  color: var(--hint);
   opacity: 1;
 }
 
@@ -337,7 +413,7 @@ h3,
 }
 
 .field .ic:hover:not(:disabled) {
-  background: #0000000d;
+  background: var(--press);
 }
 
 .row {
@@ -363,14 +439,14 @@ h3,
 }
 
 .bad {
-  color: #b3260b;
+  color: var(--bad);
 }
 
 .mark {
-  --chip: #111;
-  --spot: #fff;
+  --chip: var(--mark);
+  --spot: var(--mark-spot);
   --cow-bg: var(--chip);
-  color: #fff;
+  color: var(--mark-cow);
 }
 
 .mark-disc {
@@ -392,7 +468,7 @@ h3,
   width: var(--cw);
   height: calc(var(--cw) * 1.4);
   border-radius: calc(var(--cw) * 0.07);
-  background: #fffdf8;
+  background: var(--card);
   box-shadow:
     0 0 0 0.5px #0003,
     0 1px 1px #0003,
@@ -493,6 +569,8 @@ h3,
 
 .card-joker {
   --cow-bg: #161616;
+  outline: 1px solid var(--joker-edge);
+  outline-offset: -1px;
   background: #161616;
   color: #fff;
 }
@@ -515,7 +593,8 @@ h3,
 }
 
 .card-back {
-  background: url('./art/back.svg') center / 100% 100%;
+  background: url('./art/back.svg') center / 100% 100% var(--card);
+  background-blend-mode: multiply;
 }
 
 /* 牌小了就只留牌角，点数放大，中间换成一枚大花色 */
@@ -735,7 +814,9 @@ h3,
 .felt {
   --rim: 16px;
   position: absolute;
-  background: url('./art/wood.svg') #9a6b40;
+  background:
+    linear-gradient(var(--wood-shade), var(--wood-shade)),
+    url('./art/wood.svg') #9a6b40;
   box-shadow: 0 10px 40px -8px #0008;
 }
 
@@ -750,7 +831,7 @@ h3,
 .felt::before {
   background:
     url('./art/felt.svg'),
-    radial-gradient(90% 75% at 50% 45%, #27704f, #1b5139 60%, #103626);
+    radial-gradient(90% 75% at 50% 45%, var(--felt));
   box-shadow:
     inset 0 0 0 1px #0006,
     inset 0 3px 16px #0008;
@@ -761,7 +842,7 @@ h3,
   border: 1.5px solid #ffffff2e;
 }
 
-/* 绒面上写白字；浮着的白卡片里换回黑字 */
+/* 绒面上写白字；浮着的卡片里换回纸上的字色 */
 .table-screen,
 .tabletop,
 .practice,
@@ -773,7 +854,7 @@ h3,
 .glass,
 .panel,
 .scrim {
-  --soft: #6d6b66;
+  --soft: var(--soft-fill);
   color: var(--ink);
 }
 
@@ -832,7 +913,7 @@ h3,
   --spot: var(--red);
   width: 36px;
   height: 36px;
-  color: #111;
+  color: var(--print);
   filter: drop-shadow(0 2px 3px #0006);
   transition: transform 0.2s var(--ease);
 }
@@ -1143,7 +1224,7 @@ h3,
 }
 
 :root:has(.table-screen) {
-  background: linear-gradient(#e9e4da, #cfc8ba) fixed;
+  background: var(--wall) fixed;
 }
 
 .glass {
@@ -1152,7 +1233,7 @@ h3,
 }
 
 .ic.glass:hover:not(:disabled) {
-  background: #fff;
+  background: var(--glass-hover);
 }
 
 .top {
@@ -1187,12 +1268,12 @@ h3,
 }
 
 .cluster .ic:hover {
-  background: #0000000d;
+  background: var(--press);
 }
 
 .cluster .ic[aria-pressed='true'] {
   background: var(--ink);
-  color: #fff;
+  color: var(--on-ink);
 }
 
 /* 对手：牌宽按人数和可用宽度算，--row 是一行几家；沿桌边排成弧 */
@@ -1337,8 +1418,8 @@ h3,
   position: absolute;
   right: 2px;
   bottom: -4px;
-  background: #fff;
-  color: var(--ink);
+  background: var(--chalk);
+  color: var(--print);
   font-size: 0.7rem;
   font-weight: 600;
 }
@@ -1374,9 +1455,9 @@ h3,
   min-height: 34px;
   padding: 0 1.1rem;
   border-radius: 99px;
-  background: #fff;
-  box-shadow: var(--float);
-  color: var(--ink);
+  background: var(--chalk);
+  box-shadow: 0 8px 30px -14px #0006;
+  color: var(--print);
   font-size: 1rem;
   font-weight: 600;
   white-space: nowrap;
@@ -1396,8 +1477,8 @@ h3,
 @media (hover: hover) {
   .seat-swap:hover,
   .deck:hover .swap {
-    background: var(--ink);
-    color: #fff;
+    background: var(--print);
+    color: var(--chalk);
   }
 
   .seat:has(.seat-swap:hover) .seat-cards {
@@ -1658,13 +1739,13 @@ h3,
 
 .dock .pill,
 .sheet .pill {
-  background: #fffdf8;
-  color: var(--ink);
+  background: var(--card);
+  color: var(--print);
 }
 
 .dock .pill:hover:not(:disabled),
 .sheet .pill:hover {
-  background: #e9e3d3;
+  background: var(--chalk-hover);
 }
 
 .dock .light {
@@ -1793,8 +1874,8 @@ h3,
   max-height: calc(100dvh - 6.5rem);
   padding: 1rem 1.4rem 0;
   border-radius: 22px;
-  background: #fff;
-  box-shadow: 0 30px 80px -30px #000c;
+  background: var(--paper);
+  box-shadow: var(--lift);
   animation: rise 0.25s var(--ease);
 }
 
@@ -1828,7 +1909,7 @@ h3,
 }
 
 .hands .won {
-  background: #faf3df;
+  background: var(--win);
 }
 
 .hands-name {
@@ -1890,7 +1971,7 @@ h3,
   padding: 0.2rem 1.4rem 1.6rem;
   overflow-y: auto;
   overscroll-behavior: contain;
-  color: #4a4a47;
+  color: var(--body);
   font-size: 0.93rem;
 }
 
@@ -1945,7 +2026,7 @@ h3,
   border-radius: 16px;
   background:
     url('./art/felt.svg'),
-    radial-gradient(#27704f, #17452f);
+    radial-gradient(var(--felt-small));
   container-type: inline-size;
 }
 
@@ -1985,7 +2066,6 @@ h3,
 
 .practice .light {
   min-height: 38px;
-  background: #fff;
 }
 
 .points {
@@ -2022,12 +2102,12 @@ h3,
 }
 
 .ladder .mine {
-  background: #faf3df;
+  background: var(--win);
 }
 
 .mine .tag {
   background: var(--ink);
-  color: #fff;
+  color: var(--on-ink);
 }
 
 .ladder-name {
@@ -2104,7 +2184,7 @@ h3,
   border-radius: 16px;
   background:
     url('./art/felt.svg'),
-    radial-gradient(#27704f, #17452f);
+    radial-gradient(var(--felt-small));
 }
 
 .way-art figure {
@@ -2153,7 +2233,7 @@ h3,
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: #b5b5b1;
+  background: var(--hint);
 }
 
 .ways + p {
@@ -2471,14 +2551,22 @@ h3,
   }
 }
 
+/* 顶栏一行放不下这么多键：语言选一次就够了，先让它走，回首页还能换 */
+@media (max-width: 430px) {
+  .cluster .lang {
+    display: none;
+  }
+}
+
+@media (max-width: 340px) {
+  .cluster .theme {
+    display: none;
+  }
+}
+
 @media (max-width: 360px) {
   .info {
     padding: 0 0.7rem;
-  }
-
-  /* 换语言回首页也能换 */
-  .cluster .lang {
-    display: none;
   }
 
   .cluster .ic {

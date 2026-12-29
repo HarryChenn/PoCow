@@ -21,7 +21,7 @@ import { DISCARD, slotKey, useSwapMotion } from './useSwapMotion';
 import { useTableSound } from './useTableSound';
 import { setSound, soundOn, tap } from './sound';
 import { cardAt, labelAt, winnerAt } from './timing';
-import { IconBtn, useTopColor } from './bits';
+import { IconBtn, ThemeSwitch, useTopColor } from './bits';
 import { ChipFlights, useSettled } from './Chips';
 import { Score } from './Score';
 import { LangSwitch, useI18n } from '../i18n';
@@ -94,7 +94,7 @@ export function GameTable({
     pickFrom?.id ?? null,
   );
   useTableSound(state, myId);
-  useTopColor('#e9e4da');
+  useTopColor('#e9e4da', '#1f1c18');
 
   const seats = state.players.length;
   const result = state.phase === 'showdown' ? state.result : null;
@@ -544,6 +544,7 @@ export function GameTable({
           >
             <BookOpen />
           </IconBtn>
+          <ThemeSwitch />
           <LangSwitch />
         </div>
       </header>
