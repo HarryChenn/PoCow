@@ -16,13 +16,10 @@ export function translate(lang: Lang, key: Key, params?: Params): string {
   return raw.replace(/\{(\w+)\}/g, (m, k) => (k in params ? String(params[k]) : m));
 }
 
-/** 保存的偏好 > 浏览器为中文 > 英文 */
+/** 自己选过的语言，没选过就是英文，不看浏览器的语言 */
 export function detectLang(): Lang {
   const saved = load(STORE_KEY);
-  if (saved === 'en' || saved === 'zh') return saved;
-  return typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('zh')
-    ? 'zh'
-    : 'en';
+  return saved === 'zh' ? 'zh' : 'en';
 }
 
 interface Ctx {

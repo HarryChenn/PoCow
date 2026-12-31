@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { en, zh } from '../dict';
-import { translate } from '../index';
+import { detectLang, translate } from '../index';
 import { detailText, fmtNum, labelText, tieText } from '../format';
 import { evaluateHand } from '../../engine/scoring';
 import { Card, JOKER_RANK, Suit } from '../../engine/cards';
@@ -127,5 +127,20 @@ describe('分数', () => {
     expect(fmtNum(-1e-15)).toBe('0');
     expect(fmtNum(7 / 3 + 7 / 3 + 7 / 3)).toBe('7');
     expect(fmtNum(-7 / 3)).toBe('−2.3');
+  });
+});
+
+describe('默认语言', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const open = (saved: string | null) => {
+    vi.stubGlobal('navigator', { language: 'zh-CN' });
+    vi.stubGlobal('localStorage', { getItem: () => saved });
+    return detectLang();
+  };
+
+  it('第一次打开是英文，浏览器是中文也一样；自己选过的照旧', () => {
+    expect(open(null)).toBe('en');
+    expect(open('zh')).toBe('zh');
+    expect(open('en')).toBe('en');
   });
 });

@@ -10,7 +10,7 @@ A browser version of *PoCow*, an original 3 + 2 card game. Pure front-end, no se
 
 🎮 Play online: https://harrychenn.github.io/PoCow/
 
-The interface is available in **English and Chinese**. The language button sits in the top-right corner of every screen; your choice is remembered locally. On a first visit the language follows your browser (Chinese browsers get Chinese, everyone else gets English).
+The interface is available in **English and Chinese**. The language button sits in the top-right corner of every screen; your choice is remembered locally. The first visit is always in English.
 
 ## Running
 
